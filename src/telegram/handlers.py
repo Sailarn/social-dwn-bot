@@ -49,7 +49,6 @@ async def handle_possible_link(
     bot: Bot,
     config: Config,
     services: Services,
-    download_slots: asyncio.Semaphore,
     rate_limiter: RateLimiter,
 ) -> None:
     url = find_supported_link(message.text or message.caption or "")
@@ -71,12 +70,4 @@ async def handle_possible_link(
         await message.reply(f"⚠️ rate limit reached, try again in {wait_minutes} min")
         return
 
-    # Space requests to the platform *before* taking a slot, so a paced request
-    # does not occupy capacity while it waits.
-    platform = platform_of(url)
-    waited = await services.platform_pacer.wait(platform)
-    if waited:
-        log.info("waited %.1fs before asking %s again", waited, platform)
-
-    async with download_slots:
-        await deliver_clip(message, bot, config, services, url)
+    await deliver_clip(message, bot, config, services, url)

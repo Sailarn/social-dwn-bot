@@ -74,7 +74,10 @@ What each setting in the blueprint is for:
 - **Restarts.** Render restarts and redeploys on its own schedule.
   `DROP_PENDING_UPDATES=false` keeps the links sent meanwhile, so they arrive
   late instead of never. A deploy briefly overlaps old and new instances; the
-  new one logs a few `409 Conflict` retries and then takes over.
+  new one logs a few `409 Conflict` retries and then takes over. A link in
+  progress when the old one stops is lost; the new one finds its placeholder
+  (kept beside the cache, so this needs Turso on Render) and asks for the link
+  again.
 - **Cookies.** The disk is wiped on every restart, so a cookies file cannot live
   there. Put `base64 -i cookies.txt` (Mac) or `base64 -w0 cookies.txt` (Linux)
   in `COOKIES_B64`; it is written to `DATA_DIR/cookies.txt`, mode 600, at every

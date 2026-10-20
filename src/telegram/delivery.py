@@ -20,6 +20,7 @@ from src.core.tracing import start_request
 from src.media import linking, links, pipeline
 from src.storage.stats import Event
 from src.telegram import notify, send
+from src.telegram.reply import LOADING_TEXT, Reply, waiting_text
 from src.telegram.services import Services
 
 log = logging.getLogger(__name__)
@@ -79,8 +80,10 @@ async def deliver_clip(
     record = {"outcome": "error", "reason": None, "kind": None, "bytes": 0,
               "source": None, "trail": []}
 
+    reply = Reply(message, services.pending)
     try:
-        await _run(message, bot, config, services, url, record)
+        await _run(reply, bot, config, services, url, record)
+        await reply.close()
     except MediaError as error:
         record["outcome"] = "rejected" if isinstance(error, ClipRejected) else "unavailable"
         record["reason"] = error.reason
@@ -91,14 +94,16 @@ async def deliver_clip(
         if error.reason == "site_throttled":
             services.platform_pacer.penalise(platform)
         log.info("[%s] %s: %s", request_id, record["outcome"], error)
-        await message.reply(f"⚠️ {error}")
+        await reply.text(f"⚠️ {error}")
     except Exception as error:  # noqa: BLE001 - last resort, must not kill polling
         record["outcome"], record["reason"] = "error", "unhandled"
         log.exception("[%s] unexpected failure on %s", request_id, url)
         await _register(services, platform, error, url, request_id,
                         traceback.format_exc())
-        await message.reply("⚠️ something went wrong, try again")
+        await reply.text("⚠️ something went wrong, try again")
     finally:
+        # Not closing the reply here: a shutdown cancels this mid-way, and the
+        # placeholder it leaves is how the next start knows to say so.
         # Storage may be remote: never block the event loop on it.
         await asyncio.to_thread(services.events.record, Event(
             outcome=record["outcome"],
@@ -123,26 +128,39 @@ def group_title(message: Message) -> str | None:
     return message.chat.title or str(message.chat.id)
 
 
-async def _run(message, bot, config, services: Services, url, record) -> None:
+async def _run(reply: Reply, bot, config, services: Services, url, record) -> None:
     url_key = f"url:{links.normalize_url(url)}"
-    cache = services.cache
+    chat_id = reply.message.chat.id
 
-    # Fast path: the same link already sent. Skips the metadata lookup entirely,
-    # which is what makes a repeat post genuinely instant.
-    cached = await asyncio.to_thread(cache.get, url_key)
+    # Fast path: the same link already sent. Skips the metadata lookup, the
+    # platform's spacing and the queue, which is what makes a repeat post
+    # genuinely instant — too quick for a placeholder to be worth posting.
+    cached = await asyncio.to_thread(services.cache.get, url_key)
     if cached:
-        await services.chat_pacer.wait(message.chat.id)
-        kind = await with_flood_retry(lambda: send.send_cached(message, cached))
+        await services.chat_pacer.wait(chat_id)
+        kind = await with_flood_retry(lambda: send.send_cached(reply, cached))
         record.update(outcome="cache_hit", kind=kind.value, source=Source.CACHE)
         return
 
-    attempt = pipeline.Attempt(url, config, services.notifier.send)
-    record["trail"] = attempt.trail
-    async with showing_progress(bot, message.chat.id):
-        await _fetch_and_send(message, services, attempt, record)
+    # Answered at once, so the link is acknowledged however long the line is.
+    await reply.hold(waiting_text(services.queue.ahead()))
+    async with services.queue.slot(_pace(services, url)):
+        await reply.hold(LOADING_TEXT)
+        attempt = pipeline.Attempt(url, config, services.notifier.send)
+        record["trail"] = attempt.trail
+        async with showing_progress(bot, chat_id):
+            await _fetch_and_send(reply, services, attempt, record)
 
 
-async def _fetch_and_send(message, services: Services, attempt: pipeline.Attempt,
+async def _pace(services: Services, url: str) -> None:
+    """Space requests to the platform; a throttling one waits out its cooldown."""
+    platform = links.platform_of(url)
+    waited = await services.platform_pacer.wait(platform)
+    if waited:
+        log.info("waited %.1fs before asking %s again", waited, platform)
+
+
+async def _fetch_and_send(reply: Reply, services: Services, attempt: pipeline.Attempt,
                           record) -> None:
     url_key = f"url:{links.normalize_url(attempt.url)}"
     cache = services.cache
@@ -153,12 +171,12 @@ async def _fetch_and_send(message, services: Services, attempt: pipeline.Attempt
     cached = await asyncio.to_thread(cache.get, info.key)
     if cached:
         await asyncio.to_thread(cache.put, url_key, cached)
-        await services.chat_pacer.wait(message.chat.id)
-        await with_flood_retry(lambda: send.send_cached(message, cached))
+        await services.chat_pacer.wait(reply.message.chat.id)
+        await with_flood_retry(lambda: send.send_cached(reply, cached))
         record.update(outcome="cache_hit", source=Source.CACHE)
         return
 
-    info, file_id, size = await _download_and_send(message, services, attempt, info)
+    info, file_id, size = await _download_and_send(reply, services, attempt, info)
     record.update(outcome="sent", bytes=size, source=info.source)
     if file_id:
         value = send.cache_value(info.kind, file_id)
@@ -167,7 +185,7 @@ async def _fetch_and_send(message, services: Services, attempt: pipeline.Attempt
 
 
 async def _download_and_send(
-    message: Message, services: Services, attempt: pipeline.Attempt, info: ClipInfo
+    reply: Reply, services: Services, attempt: pipeline.Attempt, info: ClipInfo
 ) -> tuple[ClipInfo, str | None, int]:
     """Send every item in the post, and report what was sent: the info it really
     came from, the file_id and the size.
@@ -178,26 +196,26 @@ async def _download_and_send(
     linked = await asyncio.to_thread(linking.link_items, info)
     if linked:
         try:
-            return (info, *await _send(message, services, info, linked))
+            return (info, *await _send(reply, services, info, linked))
         except TelegramBadRequest as error:
             log.info("telegram could not fetch %s by url (%s); uploading it instead",
                      info.key, error)
 
     with tempfile.TemporaryDirectory(prefix="socialdl-") as workdir:
         info, downloaded = await attempt.download(info, Path(workdir))
-        return (info, *await _send(message, services, info, downloaded))
+        return (info, *await _send(reply, services, info, downloaded))
 
 
-async def _send(message: Message, services: Services, info: ClipInfo,
+async def _send(reply: Reply, services: Services, info: ClipInfo,
                 entries: list[send.Sendable]) -> tuple[str | None, int]:
     size = sum(entry.size for entry in entries)
     log.info("sending %s (%s, %d item(s), %d bytes%s)", info.key, info.kind.value,
              len(entries), size, ", by url" if isinstance(entries[0], LinkedItem) else "")
-    await services.chat_pacer.wait(message.chat.id)
+    await services.chat_pacer.wait(reply.message.chat.id)
     if len(entries) > 1:
-        await with_flood_retry(lambda: send.send_album(message, entries))
+        await with_flood_retry(lambda: send.send_album(reply, entries))
         return None, size
-    return await with_flood_retry(lambda: send.send_one(message, entries[0])), size
+    return await with_flood_retry(lambda: send.send_one(reply, entries[0])), size
 
 
 async def _register(services: Services, platform: str, error: Exception,

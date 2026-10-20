@@ -24,8 +24,10 @@ from tests.fakes import FakeBot, FakeMessage, FakeNotifier, make_download, make_
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.pacing import Pacer, PlatformPacer
+from src.core.queueing import DownloadQueue
 from src.media import extract, fetch
 from src.storage.cache import FileIdCache
+from src.storage.pending import PendingReplies
 from src.storage.ratelimit import RateLimiter
 from src.storage.stats import EventLog
 from src.telegram import delivery, handlers
@@ -99,8 +101,9 @@ class Rig:
             platform_pacer=PlatformPacer(self.config.platform_interval_seconds,
                                          self.config.platform_cooldown_seconds),
             notifier=FakeNotifier(),
+            queue=DownloadQueue(self.config.max_concurrent_downloads),
+            pending=PendingReplies(None),
         )
-        self.slots = asyncio.Semaphore(self.config.max_concurrent_downloads)
         self.limiter = RateLimiter(self.config.rate_limit_per_hour)
         self.bot = FakeBot()
 
@@ -109,7 +112,7 @@ class Rig:
         started = time.monotonic()
         if through_handler:
             await handlers.handle_possible_link(
-                message, self.bot, self.config, self.services, self.slots, self.limiter)
+                message, self.bot, self.config, self.services, self.limiter)
         else:
             await delivery.deliver_clip(
                 message, self.bot, self.config, self.services, url)

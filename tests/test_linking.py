@@ -12,7 +12,7 @@ from fakes import FakeMessage
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
 from src.media import linking
 from src.telegram import delivery
-from src.telegram.services import Services
+from src.telegram.reply import Reply
 
 
 def cdn(tag: str | None, host="scontent-ham3-1.cdninstagram.com", ext="mp4") -> str:
@@ -108,15 +108,8 @@ class TestRules:
 class TestDelivery:
     @pytest.fixture
     def services(self, tmp_path):
-        from fakes import FakeNotifier
-        from src.core.pacing import Pacer, PlatformPacer
-        from src.storage.cache import FileIdCache
-        from src.storage.database import Database
-        from src.storage.stats import EventLog
-        return Services(cache=FileIdCache(Database.local(tmp_path / "c.db"), 30),
-                        events=EventLog(Database.local(tmp_path / "e.db"), 90, "s"),
-                        chat_pacer=Pacer(0), platform_pacer=PlatformPacer(0, 0),
-                        notifier=FakeNotifier())
+        from fakes import make_services
+        return make_services(tmp_path)
 
     def deliver(self, message, services, info):
         attempt = type("Attempt", (), {})()
@@ -130,7 +123,8 @@ class TestDelivery:
             return clip, [DownloadedItem(path=path, item=clip.items[0])]
 
         attempt.download = download
-        result = asyncio.run(delivery._download_and_send(message, services, attempt, info))
+        reply = Reply(message, services.pending)
+        result = asyncio.run(delivery._download_and_send(reply, services, attempt, info))
         return result, downloads
 
     def test_a_linked_video_is_sent_as_its_url(self, heads, services):

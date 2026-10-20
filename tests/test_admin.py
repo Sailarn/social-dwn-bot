@@ -15,7 +15,9 @@ import pytest
 from fakes import FakeNotifier
 from src.core.config import Config
 from src.core.pacing import Pacer, PlatformPacer
+from src.core.queueing import DownloadQueue
 from src.storage.cache import FileIdCache
+from src.storage.pending import PendingReplies
 from src.storage.stats import Event, EventLog
 from src.telegram import admin
 from src.telegram.services import Services
@@ -24,7 +26,8 @@ from src.storage.database import Database
 
 def services_for(events, cache=None):
     return Services(cache=cache, events=events,
-                    chat_pacer=Pacer(0), platform_pacer=PlatformPacer(0, 0), notifier=FakeNotifier())
+                    chat_pacer=Pacer(0), platform_pacer=PlatformPacer(0, 0), notifier=FakeNotifier(),
+                    queue=DownloadQueue(2), pending=PendingReplies(None))
 
 ADMIN_ID = 111111111
 
@@ -173,9 +176,10 @@ class TestHealth:
         message = render(
             admin.handle_health, FakeMessage("/health"), config=admin_config,
             services=services_for(events, FileIdCache(Database.local(tmp_path / "c.db"), 30)),
-            download_slots=asyncio.Semaphore(2), started_at=time.time() - 100)
+            started_at=time.time() - 100)
         assert_valid_html(message.sent)
         assert "yt-dlp" in message.sent
+        assert "free slots 2/2 · 0 queued" in message.sent
 
 
 class TestGating:

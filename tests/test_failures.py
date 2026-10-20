@@ -4,7 +4,9 @@ import asyncio
 
 from fakes import FakeNotifier
 from src.core.pacing import Pacer, PlatformPacer
+from src.core.queueing import DownloadQueue
 from src.storage.reports import Reports
+from src.storage.pending import PendingReplies
 from src.storage.stats import EventLog
 from src.telegram import failures
 from src.telegram.services import Services
@@ -13,7 +15,8 @@ from src.storage.database import Database
 
 def services_with(events):
     return Services(cache=None, events=events, chat_pacer=Pacer(0),
-                    platform_pacer=PlatformPacer(0, 0), notifier=FakeNotifier())
+                    platform_pacer=PlatformPacer(0, 0), notifier=FakeNotifier(),
+                    queue=DownloadQueue(1), pending=PendingReplies(None))
 
 
 class FakeErrorEvent:

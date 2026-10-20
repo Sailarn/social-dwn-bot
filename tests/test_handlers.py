@@ -4,15 +4,10 @@ import asyncio
 
 import pytest
 
-from fakes import FakeBot, FakeMessage, FakeNotifier
+from fakes import FakeBot, FakeMessage, make_services
 from src.core.config import Config
-from src.core.pacing import Pacer, PlatformPacer
-from src.storage.cache import FileIdCache
 from src.storage.ratelimit import RateLimiter
-from src.storage.stats import EventLog
 from src.telegram import handlers
-from src.telegram.services import Services
-from src.storage.database import Database
 
 LINK = "https://instagram.com/p/ABC/"
 ME, STRANGER, GROUP = 111111111, 999, -100
@@ -22,10 +17,8 @@ ME, STRANGER, GROUP = 111111111, 999, -100
 def rig(tmp_path, monkeypatch):
     class Rig:
         def __init__(self):
-            self.events = EventLog(Database.local(tmp_path / "e.db"), 90, "salt")
-            self.services = Services(
-                cache=FileIdCache(Database.local(tmp_path / "c.db"), 30), events=self.events,
-                chat_pacer=Pacer(0), platform_pacer=PlatformPacer(0, 60), notifier=FakeNotifier())
+            self.services = make_services(tmp_path)
+            self.events = self.services.events
             self.delivered: list[str] = []
             monkeypatch.setattr(handlers, "deliver_clip", self._deliver)
 
@@ -39,7 +32,7 @@ def rig(tmp_path, monkeypatch):
                 message.text, message.caption = None, caption
             await handlers.handle_possible_link(
                 message, FakeBot(), config or Config(bot_token="x"), self.services,
-                asyncio.Semaphore(3), RateLimiter(limit))
+                RateLimiter(limit))
             return message
 
     return Rig()
@@ -92,8 +85,7 @@ class TestRateLimit:
         async def handle():
             message = FakeMessage(GROUP, ME, LINK)
             await handlers.handle_possible_link(
-                message, FakeBot(), Config(bot_token="x"), rig.services,
-                asyncio.Semaphore(3), limiter)
+                message, FakeBot(), Config(bot_token="x"), rig.services, limiter)
             return message
 
         message = run(handle())
@@ -102,28 +94,3 @@ class TestRateLimit:
         row = rig.events.query("SELECT * FROM events")[0]
         assert (row["outcome"], row["reason"]) == ("rate_limited", "rate_limited")
         assert row["platform"] == "instagram"
-
-
-class TestPlatformPacing:
-    def test_the_platform_is_paced(self, rig):
-        rig.services = Services(
-            cache=rig.services.cache, events=rig.events, chat_pacer=Pacer(0),
-            platform_pacer=PlatformPacer(0.05, 60), notifier=FakeNotifier())
-        run(rig.handle(LINK))
-        assert "instagram" in rig.services.platform_pacer._next_allowed
-
-    def test_a_cooldown_delays_the_next_request(self, rig):
-        """A throttling platform must actually slow us down."""
-        pacer = PlatformPacer(0, cooldown_seconds=0.08)
-        pacer.penalise("instagram")
-        rig.services = Services(cache=rig.services.cache, events=rig.events,
-                                chat_pacer=Pacer(0), platform_pacer=pacer,
-                                notifier=FakeNotifier())
-
-        async def timed():
-            import time
-            started = time.monotonic()
-            await rig.handle(LINK)
-            return time.monotonic() - started
-
-        assert run(timed()) >= 0.05

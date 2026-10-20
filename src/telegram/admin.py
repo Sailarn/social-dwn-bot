@@ -201,7 +201,6 @@ def _error_detail(reports: Reports, fingerprint: str, config: Config) -> str:
 
 @router.message(Command("health"))
 async def handle_health(message: Message, config: Config, services: Services,
-                        download_slots: asyncio.Semaphore,
                         started_at: float) -> None:
     if _denied(message, config):
         return
@@ -215,7 +214,8 @@ async def handle_health(message: Message, config: Config, services: Services,
         f"up {fmt.duration(time.time() - started_at)} · rss {rss_mb:.0f}MB · "
         f"disk {free_gb:.0f}GB free{memory_line}",
         f"yt-dlp {fmt.esc(yt_dlp.version.__version__)}",
-        f"free slots {download_slots._value}/{config.max_concurrent_downloads} · "
+        f"free slots {services.queue.free}/{services.queue.capacity} · "
+        f"{services.queue.waiting} queued · "
         f"{config.rate_limit_per_hour}/hour per user",
         f"pacing: {config.chat_send_interval_seconds:.0f}s per chat · "
         f"{config.platform_interval_seconds:.0f}s per platform",

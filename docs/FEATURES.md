@@ -32,6 +32,12 @@ untested and may not work at all.
 
 - **A repeat link is instant.** Anything sent in the last 30 days comes back
   immediately without being downloaded again.
+- **Every link is answered at once.** A "⏳ loading…" reply appears straight
+  away and turns into the video, photo or error when it is ready. Behind other
+  links it reads "⏳ queued, 2 ahead" until its turn. A carousel arrives as a
+  fresh album and the placeholder disappears.
+- **A restart does not leave "loading…" forever.** A link dropped by a restart
+  has its placeholder changed to ask for the link again.
 - **Nothing is stored.** The file is deleted as soon as Telegram has it.
 - **Silence means unsupported.** A message with no supported link gets no reply.
 - **Some Instagram posts need a login.** With a cookies file configured these

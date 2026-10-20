@@ -2,7 +2,9 @@
 
 import asyncio
 
+from src.storage.pending import PendingReplies
 from src.telegram import send as send_module
+from src.telegram.reply import Reply
 
 
 class FakeMessage:
@@ -23,7 +25,7 @@ class FakeMessage:
 
 def send(cached: str) -> FakeMessage:
     message = FakeMessage()
-    asyncio.run(send_module.send_cached(message, cached))
+    asyncio.run(send_module.send_cached(Reply(message, PendingReplies(None)), cached))
     return message
 
 

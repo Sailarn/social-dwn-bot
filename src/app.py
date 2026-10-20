@@ -13,13 +13,15 @@ from aiohttp import web
 from src.core import cookies, heartbeat
 from src.core.config import Config, load_config
 from src.core.pacing import Pacer, PlatformPacer
+from src.core.queueing import DownloadQueue
 from src.core.tracing import RequestIdFilter
 from src.media import transcode
 from src.storage.cache import FileIdCache
 from src.storage.database import Database
+from src.storage.pending import PendingReplies
 from src.storage.ratelimit import RateLimiter
 from src.storage.stats import EventLog
-from src.telegram import admin, failures, handlers
+from src.telegram import admin, failures, handlers, reply
 from src.telegram.notify import Notifier
 from src.telegram.services import Services
 
@@ -109,7 +111,7 @@ def _open_databases(config: Config) -> tuple[Database | None, Database | None]:
             Database.local(config.data_dir / "events.db"))
 
 
-def _open_storage(config: Config) -> tuple[FileIdCache, EventLog]:
+def _open_storage(config: Config) -> tuple[FileIdCache, EventLog, PendingReplies]:
     cache_database, events_database = _open_databases(config)
     cache = FileIdCache(cache_database, config.cache_ttl_days)
     expired = cache.prune()
@@ -122,7 +124,9 @@ def _open_storage(config: Config) -> tuple[FileIdCache, EventLog]:
     if dropped:
         log.info("pruned %d events older than %d days",
                  dropped, config.stats_retention_days)
-    return cache, events
+    # Beside the cache: on Turso it survives a redeploy, which is when it matters.
+    pending = PendingReplies(cache_database)
+    return cache, events, pending
 
 
 async def main() -> None:
@@ -133,7 +137,7 @@ async def main() -> None:
     if not config.admin_user_ids:
         log.warning("ADMIN_USER_IDS is empty: /stats, /errors and /health are disabled")
 
-    cache, events = _open_storage(config)
+    cache, events, pending = _open_storage(config)
     bot = Bot(config.bot_token)
     services = Services(
         cache=cache,
@@ -142,6 +146,8 @@ async def main() -> None:
         platform_pacer=PlatformPacer(config.platform_interval_seconds,
                                      config.platform_cooldown_seconds),
         notifier=Notifier(bot, config.alert_chat_id),
+        queue=DownloadQueue(config.max_concurrent_downloads),
+        pending=pending,
     )
     # Re-encodes are the one CPU-heavy thing here; keep them serialised.
     transcode.configure(config.max_concurrent_transcodes)
@@ -166,6 +172,10 @@ async def main() -> None:
         config.min_free_disk_mb, config.min_free_memory_mb,
     )
 
+    abandoned = await reply.abandon_leftovers(bot, pending)
+    if abandoned:
+        log.info("told %d chat(s) their link was dropped by the restart", abandoned)
+
     if expiring_in_days is not None:
         await services.notifier.send(
             f"🍪 Instagram session expires in {expiring_in_days:.0f} days. "
@@ -183,7 +193,6 @@ async def main() -> None:
             bot,
             config=config,
             services=services,
-            download_slots=asyncio.Semaphore(config.max_concurrent_downloads),
             rate_limiter=RateLimiter(config.rate_limit_per_hour),
             started_at=time.time(),
             handle_signals=False,
