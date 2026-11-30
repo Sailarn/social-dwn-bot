@@ -7,6 +7,8 @@ services:
     plan: free
     region: frankfurt
     dockerfilePath: ./Dockerfile
+    # Render's probe only judges deploys; it does not keep a free service awake.
+    # The bot does that itself by pinging its RENDER_EXTERNAL_URL (KEEP_AWAKE_URL).
     healthCheckPath: /health
     autoDeploy: true
     envVars:

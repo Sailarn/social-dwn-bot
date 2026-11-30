@@ -114,3 +114,27 @@ def test_cancellation_is_honoured(session):
         with pytest.raises(asyncio.CancelledError):
             await task
     asyncio.run(scenario())
+
+
+def test_its_warnings_carry_the_name_it_runs_under(monkeypatch, caplog):
+    """The same loop serves the heartbeat and the keep-awake ping."""
+    made = {}
+
+    def factory(*args, **kwargs):
+        made["session"] = made.get("session") or FakeSession(statuses=[403])
+        return made["session"]
+
+    monkeypatch.setattr(heartbeat.aiohttp, "ClientSession", factory)
+
+    async def scenario():
+        task = asyncio.create_task(
+            heartbeat.run("https://bot.onrender.com/health", 60, name="keep-awake"))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    with caplog.at_level("INFO", logger=heartbeat.__name__):
+        asyncio.run(scenario())
+    assert "keep-awake returned 403" in caplog.text
+    assert "keep-awake every 60s" in caplog.text

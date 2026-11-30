@@ -67,9 +67,17 @@ the workspace runs — suspend any other free service there.
 What each setting in the blueprint is for:
 
 - **Sleeping.** A free service sleeps after 15 minutes without an *inbound*
-  request, and polling is outbound, so it counts as idle. Point an external
-  pinger (cron-job.org is free) at `https://<service>.onrender.com/health` every
-  10 minutes. `HEARTBEAT_URL` does not help here: it is outbound too, and it is
+  request, and polling is outbound, so it counts as idle. Render's own health
+  check comes from inside its network and does not count either. The bot keeps
+  itself awake: every 5 minutes it fetches its own public `/health`
+  (`RENDER_EXTERNAL_URL`, which Render sets), and that request leaves through
+  Render's edge and comes back in, so it counts. Nothing to configure;
+  `KEEP_AWAKE_URL=off` turns it off. It cannot wake a service that is already
+  asleep, but a deploy or restart starts it anyway. External pingers were the
+  first answer and are not reliable: on 2026-11-30 Render's edge started
+  answering cron-job.org with 403 (503 while asleep, without waking it), while
+  the same request from elsewhere got 200, and the service slept 15 minutes
+  later. Keep one only as the alarm. `HEARTBEAT_URL` is outbound too, and it is
   the alarm for when the service is down, not the thing that keeps it up.
 - **Restarts.** Render restarts and redeploys on its own schedule.
   `DROP_PENDING_UPDATES=false` keeps the links sent meanwhile, so they arrive

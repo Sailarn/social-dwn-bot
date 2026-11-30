@@ -181,12 +181,15 @@ async def main() -> None:
             f"🍪 Instagram session expires in {expiring_in_days:.0f} days. "
             f"Export cookies again before login-walled posts start failing.")
 
-    heartbeat_task = None
+    pingers = []
     if config.heartbeat_url:
-        heartbeat_task = asyncio.create_task(
-            heartbeat.run(config.heartbeat_url, config.heartbeat_interval_seconds))
+        pingers.append(asyncio.create_task(
+            heartbeat.run(config.heartbeat_url, config.heartbeat_interval_seconds)))
     else:
         log.info("no HEARTBEAT_URL: nothing will notice if this process stops")
+    if config.keep_awake_url:
+        pingers.append(asyncio.create_task(heartbeat.run(
+            config.keep_awake_url, config.keep_awake_interval_seconds, name="keep-awake")))
 
     try:
         await _build_dispatcher().start_polling(
@@ -198,8 +201,8 @@ async def main() -> None:
             handle_signals=False,
         )
     finally:
-        if heartbeat_task is not None:
-            heartbeat_task.cancel()
+        for pinger in pingers:
+            pinger.cancel()
         await health_runner.cleanup()
         await bot.session.close()
         cache.close()

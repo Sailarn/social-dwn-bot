@@ -28,6 +28,20 @@ def _bool_env(name: str, default: bool) -> bool:
     return raw in {"1", "true", "yes", "on"} if raw else default
 
 
+def _keep_awake_url() -> str:
+    """KEEP_AWAKE_URL if set ("off" disables it); on Render, its own /health.
+
+    Render sets RENDER_EXTERNAL_URL itself, so on Render this needs no config.
+    """
+    raw = os.environ.get("KEEP_AWAKE_URL", "").strip()
+    if raw.lower() in {"off", "false", "0", "no"}:
+        return ""
+    if raw:
+        return raw
+    external = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    return f"{external}/health" if external else ""
+
+
 def _id_set_env(name: str) -> set[int]:
     raw = os.environ.get(name, "").strip()
     return {int(part) for part in raw.replace(",", " ").split()} if raw else set()
@@ -59,6 +73,8 @@ class Config:
     health_host: str = "0.0.0.0"
     heartbeat_url: str = ""
     heartbeat_interval_seconds: float = 300.0
+    keep_awake_url: str = ""
+    keep_awake_interval_seconds: float = 300.0
     cookie_warn_days: float = 14.0
     event_salt: str = ""
     drop_pending_updates: bool = True
@@ -162,6 +178,11 @@ def load_config() -> Config:
         event_salt=os.environ.get("EVENT_SALT", "").strip() or token,
         heartbeat_url=os.environ.get("HEARTBEAT_URL", "").strip(),
         heartbeat_interval_seconds=_float_env("HEARTBEAT_INTERVAL_SECONDS", 300.0),
+        # A free Render service sleeps after 15 minutes with no inbound request.
+        # Its own public URL goes out through Render's edge and back in, so it
+        # counts; every 5 minutes leaves room for a missed ping or two.
+        keep_awake_url=_keep_awake_url(),
+        keep_awake_interval_seconds=_float_env("KEEP_AWAKE_INTERVAL_SECONDS", 300.0),
         cookie_warn_days=_float_env("COOKIE_WARN_DAYS", 14.0),
         drop_pending_updates=_bool_env("DROP_PENDING_UPDATES", True),
         # Render sets this itself; it decides where /errors points for the log.

@@ -153,3 +153,35 @@ class TestAdminGating:
         monkeypatch.setenv("BOT_TOKEN", "1:secret")
         monkeypatch.delenv("EVENT_SALT", raising=False)
         assert load_config().event_salt == "1:secret"
+
+
+class TestKeepAwake:
+    """A free Render service sleeps after 15 minutes with no inbound request."""
+
+    @pytest.fixture
+    def env(self, monkeypatch):
+        monkeypatch.setenv("BOT_TOKEN", "1:x")
+        monkeypatch.delenv("KEEP_AWAKE_URL", raising=False)
+        monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
+        return monkeypatch
+
+    def test_on_render_it_pings_its_own_health_endpoint(self, env):
+        env.setenv("RENDER_EXTERNAL_URL", "https://bot.onrender.com/")
+        assert load_config().keep_awake_url == "https://bot.onrender.com/health"
+
+    def test_off_render_there_is_nothing_to_keep_awake(self, env):
+        assert load_config().keep_awake_url == ""
+
+    def test_an_explicit_url_wins(self, env):
+        env.setenv("RENDER_EXTERNAL_URL", "https://bot.onrender.com")
+        env.setenv("KEEP_AWAKE_URL", "https://elsewhere.example/health")
+        assert load_config().keep_awake_url == "https://elsewhere.example/health"
+
+    @pytest.mark.parametrize("raw", ["off", "OFF", "false", "0", "no"])
+    def test_it_can_be_turned_off(self, env, raw):
+        env.setenv("RENDER_EXTERNAL_URL", "https://bot.onrender.com")
+        env.setenv("KEEP_AWAKE_URL", raw)
+        assert load_config().keep_awake_url == ""
+
+    def test_the_interval_stays_inside_the_sleep_window(self, env):
+        assert load_config().keep_awake_interval_seconds < 15 * 60
