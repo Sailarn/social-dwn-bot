@@ -174,9 +174,10 @@ class TestUnsafeImageUrls:
 class TestDirectVideo:
     """Videos a scraper already extracted: a plain download, no yt-dlp."""
 
-    def video(self, audio_url=None):
+    def video(self, audio_url=None, expects_audio=False):
         return MediaItem(kind=MediaKind.VIDEO, video_url="https://cdn.example/v.mp4",
-                         audio_url=audio_url, duration_seconds=10)
+                         audio_url=audio_url, duration_seconds=10,
+                         expects_audio=expects_audio)
 
     @pytest.fixture(autouse=True)
     def conversions(self, monkeypatch):
@@ -222,3 +223,41 @@ class TestDirectVideo:
         with pytest.raises(ClipUnavailable):
             fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
                                  tmp_path, config)
+
+    def test_a_silent_file_from_a_post_with_sound_is_refused(self, monkeypatch, tmp_path,
+                                                            config, conversions):
+        """Sent as is it plays without sound; refused, cookies get the real file."""
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(fetch, "has_audio", lambda path: False)
+        with pytest.raises(ClipUnavailable) as caught:
+            fetch.download_items("https://instagram.com/reel/X",
+                                 info_of(self.video(expects_audio=True)), tmp_path, config)
+        assert caught.value.reason == "missing_audio"
+        assert conversions == [], "refused before minutes of converting"
+
+    @pytest.mark.parametrize("found", [True, None])
+    def test_audio_present_or_unreadable_goes_ahead(self, monkeypatch, tmp_path, config,
+                                                    conversions, found):
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(fetch, "has_audio", lambda path: found)
+        fetch.download_items("https://instagram.com/reel/X",
+                             info_of(self.video(expects_audio=True)), tmp_path, config)
+        assert conversions == [(100, None)]
+
+    def test_separate_audio_needs_no_check(self, monkeypatch, tmp_path, config,
+                                           conversions):
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(fetch, "has_audio", lambda path: False)
+        fetch.download_items(
+            "https://instagram.com/reel/X",
+            info_of(self.video(audio_url="https://cdn.example/a.m4a", expects_audio=True)),
+            tmp_path, config)
+        assert conversions == [(100, 100)]
+
+    def test_a_post_without_sound_is_not_checked(self, monkeypatch, tmp_path, config,
+                                                 conversions):
+        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(fetch, "has_audio", lambda path: False)
+        fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
+                             tmp_path, config)
+        assert conversions == [(100, None)]

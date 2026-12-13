@@ -33,6 +33,9 @@ class MediaItem:
     video_url: str | None = None
     # Some sources split a video into a video-only stream and its audio.
     audio_url: str | None = None
+    # The source says the post has sound, so a file without an audio track is
+    # the wrong file, not a silent video.
+    expects_audio: bool = False
     duration_seconds: int = 0
     width: int = 0
     height: int = 0

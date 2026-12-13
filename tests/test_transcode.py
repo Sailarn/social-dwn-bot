@@ -131,6 +131,16 @@ class TestMakePlayable:
         result = transcode.make_playable(clips["h264"], clips["audio"], config)
         assert self.streams(result) == ["aac,audio", "h264,video"]
 
+    def test_has_audio_reads_the_streams(self, clips, tmp_path):
+        joined = transcode.make_playable(clips["h264"], clips["audio"], Config(bot_token="x"))
+        assert transcode.has_audio(joined) is True
+        assert transcode.has_audio(clips["vp9"]) is False
+
+    def test_has_audio_cannot_tell_from_junk(self, tmp_path):
+        junk = tmp_path / "junk.mp4"
+        junk.write_bytes(b"not a video")
+        assert transcode.has_audio(junk) is None
+
     def test_unreadable_input_fails_so_the_pipeline_can_move_on(self, tmp_path, config):
         if not shutil.which("ffmpeg"):
             pytest.skip("needs ffmpeg")

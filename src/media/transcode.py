@@ -91,6 +91,21 @@ def shrink_to_limit(source: Path, duration_seconds: int, config: Config) -> Path
     return target
 
 
+def has_audio(path: Path) -> bool | None:
+    """Whether the file has an audio stream; None if it cannot be read."""
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a",
+             "-show_entries", "stream=codec_type",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            capture_output=True, text=True, timeout=PROBE_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return "audio" in result.stdout.split()
+
+
 def video_codec(path: Path) -> str | None:
     """The first video stream's codec name, or None if it cannot be read."""
     try:

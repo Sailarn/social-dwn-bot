@@ -424,5 +424,90 @@
   "caption": {
    "text": "Rolex is proud to present \u2018Africa Earth\u2019s Wild Home\u2019, a land"
   }
+ },
+ "reel_av1": {
+  "code": "De1MLbHNo_4",
+  "media_type": 2,
+  "product_type": "clips",
+  "has_audio": true,
+  "video_duration": 10.1,
+  "original_width": 1080,
+  "original_height": 1920,
+  "video_url": "https://scontent.cdninstagram.com/fixture/dash_10.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xOTAifQ",
+  "video_versions": [
+   {
+    "type": 101,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_0.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJ4cHZfcHJvZ3Jlc3NpdmUuSU5TVEFHUkFNLkNMSVBTLkMzLjcyMC5kYXNoX2Jhc2VsaW5lXzFfdjEifQ"
+   },
+   {
+    "type": 102,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_0.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJ4cHZfcHJvZ3Jlc3NpdmUuSU5TVEFHUkFNLkNMSVBTLkMzLjcyMC5kYXNoX2Jhc2VsaW5lXzFfdjEifQ"
+   },
+   {
+    "type": 103,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_0.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJ4cHZfcHJvZ3Jlc3NpdmUuSU5TVEFHUkFNLkNMSVBTLkMzLjcyMC5kYXNoX2Jhc2VsaW5lXzFfdjEifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_3.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xMjAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_4.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xMzAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_5.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xNDAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_6.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xNTAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_7.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xNjAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_8.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xNzAifQ"
+   },
+   {
+    "type": null,
+    "width": 720,
+    "height": 1280,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_9.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xODAifQ"
+   },
+   {
+    "type": null,
+    "width": 1080,
+    "height": 1920,
+    "url": "https://scontent.cdninstagram.com/fixture/dash_10.mp4?efg=eyJ2ZW5jb2RlX3RhZyI6ICJpZy14cHZkcy5jbGlwcy5pZ3d3dy1DMy5kYXNoX3IyYXYxLXIxZ2VuMnZwOS1tM19xOTAifQ"
+   }
+  ],
+  "caption": {
+   "text": "fixture"
+  },
+  "image_versions": {
+   "items": []
+  },
+  "thumbnail_url": "https://scontent.cdninstagram.com/fixture/thumb.jpg"
  }
 }

@@ -46,7 +46,8 @@ def _encoding_tag(url: str) -> str:
         return ""
 
 
-def _is_playable_video_link(url: str) -> bool:
+def is_playable_video_link(url: str) -> bool:
+    """Instagram's progressive H.264 file, judged from its link alone."""
     tag = _encoding_tag(url)
     return "progressive" in tag and not any(codec in tag for codec in UNPLAYABLE_ENCODINGS)
 
@@ -70,7 +71,7 @@ def _link(item: MediaItem) -> LinkedItem | None:
     host = urllib.parse.urlparse(url or "").hostname or ""
     if not url or not host.endswith(INSTAGRAM_CDN_SUFFIXES) or item.audio_url:
         return None
-    if item.is_video and not _is_playable_video_link(url):
+    if item.is_video and not is_playable_video_link(url):
         return None
     head = _head(url)
     if head is None:

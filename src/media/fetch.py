@@ -21,7 +21,8 @@ from src.core.limits import (
 from src.core.models import ClipInfo, DownloadedItem, MediaItem
 from src.core.resources import ensure_disk
 from src.core.urlguard import UnsafeUrl, ensure_safe
-from src.media.transcode import make_playable, shrink_to_limit
+from src.core.retry import MISSING_AUDIO
+from src.media.transcode import has_audio, make_playable, shrink_to_limit
 from src.media.ytdlp import media_options
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,11 @@ def _download_direct_video(item: MediaItem, destination: Path, config: Config) -
     if item.audio_url:
         audio = _fetch_direct(item.audio_url, destination / "audio.m4a",
                               DIRECT_VIDEO_MAX_BYTES, "audio")
+    elif item.expects_audio and has_audio(video) is False:
+        # Checked before converting: that is minutes of CPU for a file that
+        # would still play without sound. Cookies fetch the real one.
+        raise ClipUnavailable("the post has sound but this file has no audio track",
+                              MISSING_AUDIO)
     return make_playable(video, audio, config)
 
 

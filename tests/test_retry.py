@@ -76,3 +76,17 @@ def test_a_throttle_is_not_retried():
         run(throttled)
     assert caught.value.reason == "site_throttled"
     assert len(calls) == 1
+
+
+def test_a_missing_audio_track_is_not_retried():
+    """The same link gives the same silent file; the pipeline moves on instead."""
+    calls = []
+
+    def silent():
+        calls.append(1)
+        raise ClipUnavailable("video has no audio track", "missing_audio")
+
+    with pytest.raises(ClipUnavailable) as caught:
+        run(silent)
+    assert caught.value.reason == "missing_audio"
+    assert len(calls) == 1

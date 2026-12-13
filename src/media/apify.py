@@ -3,8 +3,9 @@
 A datacenter IP gets HTTP 429 from Instagram before it asks for anything, and
 the cookie fallback spends a real account on every post. Apify fetches through
 its own proxies and hands back the post's media URLs, which we then download
-from Instagram's CDN ourselves: the progressive H.264 file every phone plays.
-(Should a source ever hand back another codec, it is converted before sending.)
+from Instagram's CDN ourselves: the progressive H.264 file every phone plays,
+picked from the post's versions. (Should a source ever hand back another codec,
+it is converted before sending.)
 
 It is slower than a direct request — each one starts a scraper run — and costs
 credit, so it sits between the free anonymous attempt and the account-spending
@@ -28,6 +29,7 @@ from src.core.limits import (
     APIFY_TIMEOUT_SECONDS,
 )
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
+from src.media.linking import is_playable_video_link
 from src.media.links import platform_of
 
 log = logging.getLogger(__name__)
@@ -99,13 +101,29 @@ def _run(url: str, config: Config) -> list:
         raise ClipUnavailable(f"apify request failed: {error}", "apify_failed") from error
 
 
+def _playable_video_url(part: dict) -> str:
+    """The progressive H.264 file with its audio, from `video_versions`.
+
+    Since 2026-12 `video_url` can be Instagram's top-quality AV1 or VP9 DASH
+    stream, which has no audio track: converted, it plays without sound. The
+    progressive file is still listed (type 101-103); `video_url` stays the
+    fallback when it is not.
+    """
+    progressive = [version for version in part.get("video_versions") or []
+                   if version.get("url") and is_playable_video_link(version["url"])]
+    if progressive:
+        return max(progressive, key=lambda version: version.get("width") or 0)["url"]
+    return part["video_url"]
+
+
 def _video_item(part: dict, config: Config) -> MediaItem | None:
     duration = int(part.get("video_duration") or 0)
     if duration > config.max_duration_seconds:
         return None
     return MediaItem(
         kind=MediaKind.VIDEO,
-        video_url=part["video_url"],
+        video_url=_playable_video_url(part),
+        expects_audio=bool(part.get("has_audio")),
         duration_seconds=duration,
         width=int(part.get("original_width") or 0),
         height=int(part.get("original_height") or 0),

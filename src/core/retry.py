@@ -10,6 +10,9 @@ log = logging.getLogger(__name__)
 
 FIRST_DELAY_SECONDS = 2
 THROTTLED = "site_throttled"
+# The same link gives the same silent file; the pipeline moves on instead.
+MISSING_AUDIO = "missing_audio"
+NOT_WORTH_RETRYING = frozenset({THROTTLED, MISSING_AUDIO})
 
 
 async def with_retries(operation, attempts: int, label: str):
@@ -17,6 +20,7 @@ async def with_retries(operation, attempts: int, label: str):
 
     ClipRejected is never retried, and neither is a throttle: asking again
     within seconds is what deepens it. The platform cooldown handles it instead.
+    A file missing its audio track is not either: it would be the same file.
     """
     delay_seconds = FIRST_DELAY_SECONDS
     last_error: Exception | None = None
@@ -27,7 +31,7 @@ async def with_retries(operation, attempts: int, label: str):
         except ClipRejected:
             raise
         except (ClipUnavailable, OSError, subprocess.SubprocessError) as error:
-            if getattr(error, "reason", None) == THROTTLED:
+            if getattr(error, "reason", None) in NOT_WORTH_RETRYING:
                 raise
             last_error = error
             log.warning("%s attempt %d/%d failed: %s", label, attempt, attempts, error)

@@ -81,6 +81,29 @@ class TestMapping:
         info = apify.probe(URL, config)
         assert [item.kind for item in info.items] == [MediaKind.PHOTO] * 8
 
+    def test_the_progressive_file_wins_over_a_video_only_stream(self, monkeypatch, config):
+        """Since 2026-12 `video_url` can be Instagram's top-quality AV1 DASH
+        stream, which has no audio track: converted, it arrived silent. The
+        H.264 + AAC file is still among `video_versions`."""
+        post = POSTS["reel_av1"]
+        answer(monkeypatch, [post])
+        item = apify.probe(URL, config).only
+        progressive = post["video_versions"][0]["url"]
+        assert post["video_url"] != progressive
+        assert item.video_url == progressive
+        assert item.audio_url is None
+        assert item.expects_audio
+
+    def test_with_no_progressive_version_video_url_is_kept(self, monkeypatch, config):
+        post = POSTS["reel_av1"]
+        video_only = [v for v in post["video_versions"] if v["type"] is None]
+        answer(monkeypatch, [post | {"video_versions": video_only}])
+        assert apify.probe(URL, config).only.video_url == post["video_url"]
+
+    def test_a_post_without_sound_expects_none(self, monkeypatch, config):
+        answer(monkeypatch, [POSTS["reel_av1"] | {"has_audio": False}])
+        assert not apify.probe(URL, config).only.expects_audio
+
     def test_an_over_long_video_is_refused(self, monkeypatch, config):
         answer(monkeypatch, [REEL | {"video_duration": 900}])
         with pytest.raises(ClipRejected):
