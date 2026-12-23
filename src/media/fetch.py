@@ -20,8 +20,8 @@ from src.core.limits import (
 )
 from src.core.models import ClipInfo, DownloadedItem, MediaItem
 from src.core.resources import ensure_disk
-from src.core.urlguard import UnsafeUrl, open_public
 from src.core.retry import MISSING_AUDIO
+from src.core.urlguard import UnsafeUrl, open_public
 from src.media.transcode import has_audio, make_playable, shrink_to_limit
 from src.media.ytdlp import media_options
 
@@ -45,7 +45,7 @@ def fetch_into(ydl: yt_dlp.YoutubeDL, url: str, raw: dict | None) -> None:
         return
     try:
         ydl.process_ie_result(dict(raw), download=True)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - see below
         # Any failure to reuse the result is recoverable, because re-extracting
         # is exactly what we would have done anyway. Catch broadly: a stale or
         # malformed result raises several different types.

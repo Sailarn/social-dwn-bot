@@ -6,8 +6,8 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import EditMessageMedia
 from aiogram.types import InputMediaPhoto
-
 from fakes import FakeMessage, FakeTextReply
+
 from src.storage.database import Database
 from src.storage.pending import PendingReplies
 from src.telegram import reply as reply_module

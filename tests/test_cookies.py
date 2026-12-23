@@ -11,9 +11,9 @@ import dataclasses
 import pytest
 import yt_dlp
 
+from src.core import retry
 from src.core.config import Config, load_config
 from src.core.errors import ClipRejected, ClipUnavailable
-from src.core import retry
 from src.media import extract, fetch, pipeline
 from src.media.ytdlp import media_options
 
@@ -196,7 +196,7 @@ class TestDownloadFollowsTheProbe:
     @pytest.mark.parametrize("used_cookies", [True, False])
     def test_download_uses_the_same_mode(self, monkeypatch, tmp_path, cookie_config,
                                          used_cookies):
-        from src.core.models import Source, ClipInfo, MediaItem, MediaKind
+        from src.core.models import ClipInfo, MediaItem, MediaKind, Source
         seen = self._capture(monkeypatch)
         (tmp_path / "0").mkdir()
         (tmp_path / "0" / "v.mp4").write_bytes(b"video")

@@ -10,8 +10,6 @@ from pathlib import Path
 
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
-from src.core.resources import ensure_memory
-from src.core.retry import CONVERSION_TIMEOUT
 from src.core.limits import (
     AUDIO_BITRATE_KBPS,
     CONVERTED_MAX_FPS,
@@ -19,6 +17,8 @@ from src.core.limits import (
     REENCODE_TIMEOUT_SECONDS,
     SIZE_TARGET_MARGIN_BYTES,
 )
+from src.core.resources import ensure_memory
+from src.core.retry import CONVERSION_TIMEOUT
 
 log = logging.getLogger(__name__)
 

@@ -3,8 +3,8 @@
 import asyncio
 
 import pytest
-
 from fakes import FakeBot, FakeMessage, make_services
+
 from src.core.config import Config
 from src.storage.ratelimit import RateLimiter
 from src.telegram import handlers

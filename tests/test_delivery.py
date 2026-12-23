@@ -9,8 +9,8 @@ import dataclasses
 import time
 
 import pytest
-
 from fakes import FakeBot, FakeMessage, album_info, make_download, make_probe, make_services
+
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.pacing import Pacer, PlatformPacer

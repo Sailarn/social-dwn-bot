@@ -4,9 +4,9 @@ import sqlite3
 
 import pytest
 
+from src.storage.database import Database
 from src.storage.reports import Reports
 from src.storage.stats import Event, EventLog, fingerprint_of
-from src.storage.database import Database
 
 
 @pytest.fixture

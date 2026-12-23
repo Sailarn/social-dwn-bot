@@ -7,8 +7,8 @@ import json
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendVideo
-
 from fakes import FakeMessage
+
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
 from src.media import linking
 from src.telegram import delivery

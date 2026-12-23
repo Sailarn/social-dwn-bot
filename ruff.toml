@@ -5,11 +5,25 @@ line-length = 100
 target-version = "py311"
 
 [lint]
-select = ["F", "E9", "B", "UP", "SIM", "RET"]
+select = [
+    "F", "E9", "B", "UP", "SIM", "RET",
+    "I",        # import order
+    "ASYNC",    # a blocking call on the event loop freezes polling
+    "BLE",      # a broad except is allowed, with its reason in a noqa
+    "RUF100",   # a noqa that no longer does anything
+    "ERA",      # commented-out code
+    "PERF",
+    "PLR0913",  # too many parameters: bundle them
+]
 ignore = [
     "B008",    # function call in argument default - fine for our dataclasses
     "RET504",  # named variable before return often reads better
 ]
 
+[lint.pylint]
+max-args = 6
+
 [lint.per-file-ignores]
 "tests/*" = ["B011"]
+# A command-line tool: nothing else shares its event loop.
+"scripts/*" = ["ASYNC", "BLE", "PLR0913"]

@@ -11,17 +11,17 @@ import re
 import time
 
 import pytest
-
 from fakes import FakeNotifier
+
 from src.core.config import Config
 from src.core.pacing import Pacer, PlatformPacer
 from src.core.queueing import DownloadQueue
 from src.storage.cache import FileIdCache
+from src.storage.database import Database
 from src.storage.pending import PendingReplies
 from src.storage.stats import Event, EventLog
 from src.telegram import admin
 from src.telegram.services import Services
-from src.storage.database import Database
 
 
 def services_for(events, cache=None):

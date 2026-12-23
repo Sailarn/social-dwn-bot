@@ -12,6 +12,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
+
 from src.storage.database import Database
 from src.storage.schema import ADDED_COLUMNS, EVENT_LOG_SCHEMA
 

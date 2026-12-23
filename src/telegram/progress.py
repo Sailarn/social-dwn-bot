@@ -21,8 +21,7 @@ async def showing_progress(bot: Bot, chat_id: int):
         while True:
             try:
                 await bot.send_chat_action(chat_id, ChatAction.UPLOAD_VIDEO)
-            except Exception as error:
-                # Cosmetic, never fatal.
+            except Exception as error:  # noqa: BLE001 - cosmetic, never fatal
                 log.debug("chat action failed: %s", error)
             await asyncio.sleep(CHAT_ACTION_REFRESH_SECONDS)
 

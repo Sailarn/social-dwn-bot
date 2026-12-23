@@ -161,14 +161,13 @@ def _errors_text(reports: Reports, fingerprint: str | None, config: Config) -> s
     rows = reports.recent_errors(RECENT_ERROR_LIMIT)
     if not rows:
         return "✅ no errors recorded"
-    lines = [f"⚠️ <b>{len(rows)} unique error(s)</b>"]
-    for row in rows:
-        lines.append(
-            f"\n<code>{fmt.esc(row['fingerprint'])}</code> ×{row['seen_count']} · "
-            f"{fmt.esc(row['platform'])} · {fmt.ago(row['last_seen'])}\n"
-            f"{fmt.esc(row['message'][:90])}")
-    lines.append("\n<code>/errors &lt;id&gt;</code> for detail")
-    return "\n".join(lines)
+    return "\n".join([
+        f"⚠️ <b>{len(rows)} unique error(s)</b>",
+        *(f"\n<code>{fmt.esc(row['fingerprint'])}</code> ×{row['seen_count']} · "
+          f"{fmt.esc(row['platform'])} · {fmt.ago(row['last_seen'])}\n"
+          f"{fmt.esc(row['message'][:90])}" for row in rows),
+        "\n<code>/errors &lt;id&gt;</code> for detail",
+    ])
 
 
 def _log_hint(request_id: str, config: Config) -> list[str]:
@@ -176,7 +175,7 @@ def _log_hint(request_id: str, config: Config) -> list[str]:
     if config.on_render:
         return ["<b>full log:</b> Render → Logs → search",
                 f"<code>{fmt.esc(request_id)}</code>"]
-    return ["<b>full log on the pi:</b>",
+    return ["<b>full log on the host:</b>",
             f"<code>grep {fmt.esc(request_id)} "
             f"~/.pm2/logs/social-download-tg-error.log</code>"]
 

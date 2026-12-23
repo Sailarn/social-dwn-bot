@@ -1,8 +1,8 @@
 """probe(): turning a post into a list of media items."""
 
 import pytest
-
 from conftest import download_error, fake_ydl
+
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.limits import ALBUM_MAX_ITEMS
 from src.core.models import MediaKind

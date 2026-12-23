@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS error_signatures (
 """
 
 # Columns added after the first release, for event logs that predate them.
-# (table, column, type)
+# Each is a table, a column and its type.
 ADDED_COLUMNS = (
     ("events", "source", "TEXT"),
     ("events", "tried", "TEXT"),

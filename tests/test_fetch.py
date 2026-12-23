@@ -3,8 +3,8 @@
 import io
 
 import pytest
-
 from conftest import fake_ydl
+
 from src.core import urlguard
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.limits import ALBUM_TOTAL_BYTES, PHOTO_UPLOAD_LIMIT_BYTES
