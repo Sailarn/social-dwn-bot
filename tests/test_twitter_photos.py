@@ -76,3 +76,16 @@ class TestFullSize:
     def test_query_string_is_appended_correctly(self):
         assert twitter_photos._full_size("http://x/a.jpg?format=jpg") == \
             "http://x/a.jpg?format=jpg&name=orig"
+
+
+class TestMirror:
+    def test_reads_the_mirrors_shape(self, monkeypatch):
+        monkeypatch.setattr(twitter_photos, "_get_json", lambda url: {"tweet": {"media": {
+            "photos": [{"url": "https://pbs.twimg.com/media/A.jpg"}, {"type": "photo"}]}}})
+        assert twitter_photos._from_fxtwitter("1") == \
+            ["https://pbs.twimg.com/media/A.jpg?name=orig"]
+
+    @pytest.mark.parametrize("payload", [{}, {"tweet": None}, {"tweet": {"media": None}}])
+    def test_a_tweet_without_photos_is_empty(self, monkeypatch, payload):
+        monkeypatch.setattr(twitter_photos, "_get_json", lambda url: payload)
+        assert twitter_photos._from_fxtwitter("1") == []

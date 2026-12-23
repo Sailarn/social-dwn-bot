@@ -19,8 +19,10 @@ def public_dns(monkeypatch):
                         lambda host: ["93.184.216.34"])
 
 
-def fake_urlopen(payload: bytes):
+def fake_urlopen(payload: bytes, length: int | None = None):
     class Response(io.BytesIO):
+        headers = {} if length is None else {"Content-Length": str(length)}
+
         def __enter__(self):
             return self
 
@@ -70,6 +72,18 @@ class TestImages:
         with pytest.raises(ClipUnavailable) as caught:
             fetch.download_items("u", info_of(photo()), tmp_path, config)
         assert caught.value.reason == "image_fetch_failed"
+
+    def test_a_download_cut_short_is_not_sent(self, monkeypatch, tmp_path, config):
+        """urllib ends a dropped connection like a finished one; only the
+        promised length tells them apart."""
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"x" * 300, length=1000))
+        with pytest.raises(ClipUnavailable) as caught:
+            fetch.download_items("u", info_of(photo()), tmp_path, config)
+        assert caught.value.reason == "image_fetch_failed"
+
+    def test_a_complete_download_is_accepted(self, monkeypatch, tmp_path, config):
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"x" * 300, length=300))
+        assert len(fetch.download_items("u", info_of(photo()), tmp_path, config)) == 1
 
     def test_no_items_is_an_error(self, tmp_path, config):
         with pytest.raises(ClipUnavailable):
@@ -161,6 +175,7 @@ class TestPartialFailures:
         payloads = iter([b"ok", b"x" * (PHOTO_UPLOAD_LIMIT_BYTES + 1), b"ok"])
 
         class Response(io.BytesIO):
+            headers = {}
             def __enter__(self): return self
             def __exit__(self, *exc): return False
 

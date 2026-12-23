@@ -118,6 +118,10 @@ def _fetch_direct(url: str, target: Path, max_bytes: int, what: str) -> Path:
                 if written > max_bytes:
                     raise ClipRejected(f"{what} is too big to fetch", f"{what}_too_big")
                 file.write(chunk)
+        # urllib reads a dropped connection as the end of the file.
+        promised = response.headers.get("Content-Length")
+        if promised is not None and written < int(promised):
+            raise OSError(f"cut short at {written} of {promised} bytes")
     except UnsafeUrl as error:
         raise ClipRejected(f"refusing that {what}: {error}", "unsafe_url") from error
     except OSError as error:

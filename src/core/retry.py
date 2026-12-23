@@ -12,7 +12,9 @@ FIRST_DELAY_SECONDS = 2
 THROTTLED = "site_throttled"
 # The same link gives the same silent file; the pipeline moves on instead.
 MISSING_AUDIO = "missing_audio"
-NOT_WORTH_RETRYING = frozenset({THROTTLED, MISSING_AUDIO})
+# Minutes of ffmpeg that ran out of time would only run out of it again.
+CONVERSION_TIMEOUT = "conversion_timeout"
+NOT_WORTH_RETRYING = frozenset({THROTTLED, MISSING_AUDIO, CONVERSION_TIMEOUT})
 
 
 async def with_retries(operation, attempts: int, label: str):
@@ -20,7 +22,7 @@ async def with_retries(operation, attempts: int, label: str):
 
     ClipRejected is never retried, and neither is a throttle: asking again
     within seconds is what deepens it. The platform cooldown handles it instead.
-    A file missing its audio track is not either: it would be the same file.
+    Nor is anything that would end the same way: see NOT_WORTH_RETRYING.
     """
     delay_seconds = FIRST_DELAY_SECONDS
     last_error: Exception | None = None

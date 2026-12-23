@@ -11,6 +11,7 @@ from pathlib import Path
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.resources import ensure_memory
+from src.core.retry import CONVERSION_TIMEOUT
 from src.core.limits import (
     AUDIO_BITRATE_KBPS,
     CONVERTED_MAX_FPS,
@@ -63,6 +64,17 @@ def _ffmpeg_command(source: Path, target: Path, video_kbps: int) -> list[str]:
     ]
 
 
+def _run_ffmpeg(command: list[str], config: Config) -> subprocess.CompletedProcess:
+    """One encode at a time, given up on after REENCODE_TIMEOUT_SECONDS.
+    Call it holding a transcode slot."""
+    ensure_memory(config.min_free_memory_mb)
+    try:
+        return subprocess.run(command, capture_output=True,
+                              timeout=REENCODE_TIMEOUT_SECONDS, check=False)
+    except subprocess.TimeoutExpired as error:
+        raise ClipUnavailable("video conversion timed out", CONVERSION_TIMEOUT) from error
+
+
 def shrink_to_limit(source: Path, duration_seconds: int, config: Config) -> Path:
     """Re-encode an oversized clip so it fits Telegram's upload ceiling."""
     if not shutil.which("ffmpeg"):
@@ -76,13 +88,10 @@ def shrink_to_limit(source: Path, duration_seconds: int, config: Config) -> Path
 
     target = source.with_name(f"{source.stem}_fit.mp4")
     with _transcode_slots:
-        ensure_memory(config.min_free_memory_mb)
         log.info("re-encoding %s to ~%dkbps", source.name, video_kbps)
-        result = subprocess.run(
-            _ffmpeg_command(source, target, video_kbps),
-            capture_output=True, timeout=REENCODE_TIMEOUT_SECONDS, check=False,
-        )
+        result = _run_ffmpeg(_ffmpeg_command(source, target, video_kbps), config)
     if result.returncode != 0 or not target.is_file():
+        log.warning("re-encode failed: %s", result.stderr.decode(errors="replace")[-300:])
         raise ClipUnavailable("re-encode failed", "reencode_failed")
 
     source.unlink(missing_ok=True)
@@ -161,15 +170,9 @@ def make_playable(video: Path, audio: Path | None, config: Config) -> Path:
     target = video.with_name(f"{video.stem}_playable.mp4")
     started = time.monotonic()
     with _transcode_slots:
-        ensure_memory(config.min_free_memory_mb)
         log.info("%s %s video%s", "converting" if convert else "joining",
                  codec or "unknown", " with separate audio" if audio else "")
-        try:
-            result = subprocess.run(
-                _playable_command(video, audio, target, convert),
-                capture_output=True, timeout=REENCODE_TIMEOUT_SECONDS, check=False)
-        except subprocess.TimeoutExpired as error:
-            raise ClipUnavailable("video conversion timed out", "convert_failed") from error
+        result = _run_ffmpeg(_playable_command(video, audio, target, convert), config)
     if result.returncode != 0 or not target.is_file():
         log.warning("conversion failed: %s", result.stderr.decode(errors="replace")[-300:])
         raise ClipUnavailable("video conversion failed", "convert_failed")

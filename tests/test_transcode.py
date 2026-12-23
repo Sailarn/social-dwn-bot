@@ -1,5 +1,6 @@
 """Shrinking an oversized clip, and refusing to when it would be wrong."""
 
+import asyncio
 import shutil
 import subprocess
 
@@ -7,6 +8,7 @@ import pytest
 
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
+from src.core.retry import with_retries
 from src.media import transcode
 
 
@@ -148,3 +150,44 @@ class TestMakePlayable:
         junk.write_bytes(b"not a video")
         with pytest.raises(ClipUnavailable):
             transcode.make_playable(junk, None, config)
+
+    def test_an_oversized_clip_is_shrunk_and_the_original_removed(self, clips):
+        config = Config(bot_token="x", max_filesize_mb=4, min_free_memory_mb=0)
+        path = transcode.shrink_to_limit(clips["h264"], 1, config)
+        assert self.streams(path) == ["h264,video"]
+        assert path.stat().st_size <= config.max_filesize_bytes
+        assert not clips["h264"].exists()
+
+    def test_a_clip_that_cannot_be_shrunk_says_so(self, clips, tmp_path):
+        junk = tmp_path / "junk.mp4"
+        junk.write_bytes(b"not a video")
+        with pytest.raises(ClipUnavailable) as caught:
+            transcode.shrink_to_limit(junk, 1, Config(bot_token="x", max_filesize_mb=4, min_free_memory_mb=0))
+        assert caught.value.reason == "reencode_failed"
+
+
+class TestTimeout:
+    """A 15-minute encode that ran out of time must not be started again."""
+
+    @pytest.fixture(autouse=True)
+    def ffmpeg_hangs(self, monkeypatch):
+        def run(command, **kwargs):
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+        monkeypatch.setattr(transcode.shutil, "which", lambda name: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(transcode.subprocess, "run", run)
+
+    @pytest.mark.parametrize("encode", [
+        lambda path, config: transcode.shrink_to_limit(path, 10, config),
+        lambda path, config: transcode.make_playable(path, None, config),
+    ], ids=["shrink", "convert"])
+    def test_it_is_tried_once_and_explained_in_plain_words(self, tmp_path, config, encode):
+        attempts = []
+
+        def operation():
+            attempts.append(1)
+            return encode(tmp_path / "clip.mp4", config)
+
+        with pytest.raises(ClipUnavailable) as caught:
+            asyncio.run(with_retries(operation, 3, "download"))
+        assert len(attempts) == 1
+        assert "ffmpeg" not in str(caught.value), "this text is shown in the chat"
