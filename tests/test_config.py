@@ -28,6 +28,14 @@ def test_filesize_is_clamped_to_telegrams_ceiling(monkeypatch):
     assert load_config().max_filesize_mb == 50
 
 
+@pytest.mark.parametrize("raw", ["0", "-1"])
+def test_there_is_always_a_download_slot(monkeypatch, raw):
+    """Elsewhere 0 means "no limit"; here it would leave every link waiting."""
+    monkeypatch.setenv("BOT_TOKEN", "1:x")
+    monkeypatch.setenv("MAX_CONCURRENT_DOWNLOADS", raw)
+    assert load_config().max_concurrent_downloads == 1
+
+
 def test_ids_parse_from_mixed_separators_including_negatives(monkeypatch):
     monkeypatch.setenv("BOT_TOKEN", "1:x")
     monkeypatch.setenv("ALLOWED_USER_IDS", "1, 2 3")

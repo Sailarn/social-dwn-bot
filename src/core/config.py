@@ -158,7 +158,8 @@ def load_config() -> Config:
         alert_chat_id=_int_env("ALERT_CHAT_ID", 0) or (min(admins) if admins else None),
         max_duration_seconds=_int_env("MAX_DURATION_SECONDS", 300),
         max_filesize_mb=min(requested_mb, TELEGRAM_UPLOAD_LIMIT_MB),
-        max_concurrent_downloads=_int_env("MAX_CONCURRENT_DOWNLOADS", 3),
+        # No slots would leave every link waiting for ever.
+        max_concurrent_downloads=max(_int_env("MAX_CONCURRENT_DOWNLOADS", 3), 1),
         max_concurrent_transcodes=_int_env("MAX_CONCURRENT_TRANSCODES", 1),
         chat_send_interval_seconds=_float_env("CHAT_SEND_INTERVAL_SECONDS", 3.0),
         platform_interval_seconds=_float_env("PLATFORM_INTERVAL_SECONDS", 2.0),
