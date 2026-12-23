@@ -129,8 +129,9 @@ async def _fetch_and_send(reply: Reply, services: Services, attempt: pipeline.At
     info = await attempt.resolve()
     event.kind, event.source = info.kind.value, info.source
 
-    # Slower path: a different URL for something already sent.
-    cached = await asyncio.to_thread(cache.get, info.key)
+    # Slower path: a different URL for something already sent. Not for an album:
+    # none is cached, and its key can be that of a clip sent from another post.
+    cached = None if info.is_album else await asyncio.to_thread(cache.get, info.key)
     if cached:
         await asyncio.to_thread(cache.put, url_key, cached)
         await _send_cached(reply, services, cached, event)

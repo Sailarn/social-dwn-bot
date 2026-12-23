@@ -112,6 +112,14 @@ class TestCache:
         run(rig.deliver(url="https://instagram.com/reel/ABC/"))
         assert rig.download_calls == [], "already have the file_id"
 
+    def test_an_album_starting_with_a_known_clip_is_still_sent_whole(self, rig):
+        """X names a video by its own id, so a post that opens with a video sent
+        before from another post has the same key."""
+        rig.cache.put("Twitter:known", "video:file-id")
+        rig.stub(info=album_info(key="Twitter:known", photos=3))
+        message = run(rig.deliver())
+        assert len(message.albums) == 1
+
 
 class TestFailures:
     def test_rejection_replies_and_is_counted_but_not_registered(self, rig):
