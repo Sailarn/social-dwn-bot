@@ -81,6 +81,8 @@ What each setting in the blueprint is for:
   the same request from elsewhere got 200, and the service slept 15 minutes
   later. Keep one only as the alarm. `HEARTBEAT_URL` is outbound too, and it is
   the alarm for when the service is down, not the thing that keeps it up.
+- **Health.** `/health` answers 503 once Telegram has not answered a request for
+  updates for 5 minutes, so Render restarts a bot that runs but receives nothing.
 - **Restarts.** Render restarts and redeploys on its own schedule.
   `DROP_PENDING_UPDATES=false` keeps the links sent meanwhile, so they arrive
   late instead of never. A deploy briefly overlaps old and new instances; the

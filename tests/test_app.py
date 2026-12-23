@@ -15,6 +15,7 @@ from src.storage.opening import open_storage
 class FakeSession:
     def __init__(self):
         self.closed = False
+        self.middleware = lambda middleware: None
 
     async def close(self):
         self.closed = True
@@ -94,6 +95,26 @@ def test_health_answers_while_polling(rig):
 
     rig.start(poll)
     assert answers == [(200, "ok")]
+
+
+def test_health_fails_when_no_updates_arrive(rig, monkeypatch):
+    """The process is alive, and the bot is no use to anyone: 503 is what makes
+    the host and the watchdog restart it."""
+    monkeypatch.setattr(app.PollingWatch, "is_stuck", lambda self: True)
+    answers = []
+
+    async def poll():
+        answers.append(await rig.health())
+
+    rig.start(poll)
+    assert answers == [(503, "not receiving updates")]
+
+
+def test_the_bots_requests_are_watched(rig):
+    watched = []
+    rig.bot.session.middleware = watched.append
+    rig.start()
+    assert [type(watch) for watch in watched] == [app.PollingWatch]
 
 
 def test_everything_is_closed_afterwards(rig):

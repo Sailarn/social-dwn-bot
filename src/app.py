@@ -21,6 +21,7 @@ from src.storage.opening import Storage, open_storage
 from src.storage.ratelimit import RateLimiter
 from src.telegram import admin, failures, handlers, reply
 from src.telegram.notify import Notifier
+from src.telegram.polling_watch import PollingWatch
 from src.telegram.services import Services
 
 log = logging.getLogger("socialdl")
@@ -41,11 +42,19 @@ async def _answer_ok(request: web.Request) -> web.Response:
     return web.Response(text="ok")
 
 
-async def _start_health_server(host: str, port: int) -> web.AppRunner:
-    """Some free hosts kill a service that never binds a port."""
+async def _start_health_server(host: str, port: int,
+                               watch: PollingWatch) -> web.AppRunner:
+    """Some free hosts kill a service that never binds a port, and restart one
+    whose health check fails."""
+    async def answer_health(request: web.Request) -> web.Response:
+        if watch.is_stuck():
+            log.error("no answer from Telegram for updates: reporting unhealthy")
+            return web.Response(status=503, text="not receiving updates")
+        return await _answer_ok(request)
+
     app = web.Application()
     app.router.add_get("/", _answer_ok)
-    app.router.add_get("/health", _answer_ok)
+    app.router.add_get("/health", answer_health)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
@@ -109,7 +118,10 @@ async def main() -> None:
         bot = Bot(config.bot_token)
         cleanup.push_async_callback(bot.session.close)
         services = _build_services(config, bot, storage)
-        health_runner = await _start_health_server(config.health_host, config.health_port)
+        watch = PollingWatch()
+        bot.session.middleware(watch)
+        health_runner = await _start_health_server(
+            config.health_host, config.health_port, watch)
         cleanup.push_async_callback(health_runner.cleanup)
 
         startup_report.log_settings(config)
