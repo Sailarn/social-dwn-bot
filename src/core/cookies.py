@@ -17,7 +17,11 @@ log = logging.getLogger(__name__)
 # Without these an Instagram session is not logged in. The soonest of them is
 # what actually ends the session.
 SESSION_COOKIES = frozenset({"sessionid", "ds_user_id", "csrftoken"})
+SESSION_DOMAIN = "instagram.com"
+# Written before the domain by some exporters. It looks like a comment and is not.
+HTTPONLY_PREFIX = "#HttpOnly_"
 NETSCAPE_FIELDS = 7
+DOMAIN_FIELD = 0
 EXPIRY_FIELD = 4
 NAME_FIELD = 5
 
@@ -25,17 +29,22 @@ NAME_FIELD = 5
 def days_until_expiry(path: Path) -> float | None:
     """Days until the first session-critical cookie expires, or None if unknown."""
     try:
-        lines = path.read_text().splitlines()
+        lines = path.read_text(errors="replace").splitlines()
     except OSError as error:
         log.warning("could not read cookies at %s: %s", path, error)
         return None
 
     expiries = []
-    for line in lines:
+    for raw_line in lines:
+        line = raw_line.removeprefix(HTTPONLY_PREFIX)
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         fields = line.split("\t")
         if len(fields) < NETSCAPE_FIELDS or fields[NAME_FIELD] not in SESSION_COOKIES:
+            continue
+        # A whole-browser export has other sites' `sessionid` and `csrftoken` too.
+        domain = fields[DOMAIN_FIELD].lstrip(".")
+        if domain != SESSION_DOMAIN and not domain.endswith(f".{SESSION_DOMAIN}"):
             continue
         try:
             expiry = int(fields[EXPIRY_FIELD])

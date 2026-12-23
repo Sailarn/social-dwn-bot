@@ -65,3 +65,27 @@ def test_a_malformed_line_does_not_break_it(tmp_path):
 
 def test_a_missing_file_returns_none(tmp_path):
     assert days_until_expiry(tmp_path / "nope.txt") is None
+
+
+def test_the_httponly_marker_is_not_a_comment(tmp_path):
+    """Some exporters write `#HttpOnly_` before the domain, and `sessionid` is
+    such a cookie: skipping it hid the one that ends the session."""
+    path = write(tmp_path,
+                 "#HttpOnly_" + cookie("sessionid", 10),
+                 cookie("csrftoken", 300))
+    assert 9 < days_until_expiry(path) < 11
+
+
+def test_other_sites_cookies_do_not_count(tmp_path):
+    """A whole-browser export has a `sessionid` from TikTok and others too."""
+    path = write(tmp_path,
+                 cookie("sessionid", 100),
+                 cookie("sessionid", 2, domain=".tiktok.com"),
+                 cookie("csrftoken", 1, domain="notinstagram.com"))
+    assert 99 < days_until_expiry(path) < 101
+
+
+def test_a_file_that_is_not_text_does_not_stop_the_start(tmp_path):
+    path = tmp_path / "cookies.txt"
+    path.write_bytes(b"\xff\xfe\x00binary")
+    assert days_until_expiry(path) is None
