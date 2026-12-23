@@ -41,6 +41,8 @@ async def with_retries(operation, attempts: int, label: str):
                 await asyncio.sleep(delay_seconds)
                 delay_seconds *= 2
 
+    if isinstance(last_error, ClipUnavailable):
+        raise last_error   # as it is: an incomplete album carries its files
     raise ClipUnavailable(
         str(last_error) if last_error else "gave up",
         getattr(last_error, "reason", None),

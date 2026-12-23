@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from src.core.config import Config
-from src.core.errors import ClipRejected, ClipUnavailable, MediaError
+from src.core.errors import AlbumIncomplete, ClipRejected, ClipUnavailable, MediaError
 from src.core.models import ClipInfo, DownloadedItem, Source
 from src.core.retry import with_retries
 from src.media import apify, extract, fetch
@@ -42,6 +42,12 @@ def _worth_showing(current: MediaError, candidate: MediaError) -> MediaError:
     """A later step's definite answer ("too long", "private") beats the first
     failure; its own breakdown ("apify failed") does not."""
     return candidate if isinstance(candidate, ClipRejected) else current
+
+
+def _what_arrived(failure: ClipUnavailable) -> list[DownloadedItem]:
+    if isinstance(failure, AlbumIncomplete):
+        return failure.downloaded
+    raise failure
 
 
 class Attempt:
@@ -101,16 +107,26 @@ class Attempt:
     async def download(self, info: ClipInfo,
                        workdir: Path) -> tuple[ClipInfo, list[DownloadedItem]]:
         """The files, and the info they came from — which changes if the Apify
-        media would not download and cookies had to be used instead."""
+        media would not download and cookies had to be used instead.
+
+        An album is sent incomplete only when no source gave the whole of it."""
         try:
             return info, await self._download_into(info, workdir)
         except ClipUnavailable as error:
-            if info.source != Source.APIFY or not self.config.cookies_file:
-                raise
-            log.info("apify's media did not download (%s); trying with cookies", error)
+            failure = error
+        if info.source != Source.APIFY or not self.config.cookies_file:
+            return info, _what_arrived(failure)
 
-        cookie_info = await self._cookies()
-        return cookie_info, await self._download_into(cookie_info, workdir)
+        log.info("apify's media did not download (%s); trying with cookies", failure)
+        try:
+            cookie_info = await self._cookies()
+            return cookie_info, await self._download_into(cookie_info, workdir)
+        except MediaError as error:
+            if isinstance(failure, AlbumIncomplete):
+                return info, failure.downloaded
+            if isinstance(error, AlbumIncomplete):
+                return cookie_info, error.downloaded
+            raise
 
     async def _apify(self) -> ClipInfo:
         self.trail.append(Source.APIFY)

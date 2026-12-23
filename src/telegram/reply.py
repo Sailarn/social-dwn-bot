@@ -70,10 +70,10 @@ class Reply:
             InputMediaVideo(media=media, **details)))
         return edited or await self.message.reply_video(media, **details)
 
-    async def photo(self, media) -> Message:
+    async def photo(self, media, **details) -> Message:
         edited = await self._replace(lambda placeholder: placeholder.edit_media(
-            InputMediaPhoto(media=media)))
-        return edited or await self.message.reply_photo(media)
+            InputMediaPhoto(media=media, **details)))
+        return edited or await self.message.reply_photo(media, **details)
 
     async def album(self, media: list) -> None:
         await self.message.reply_media_group(media)

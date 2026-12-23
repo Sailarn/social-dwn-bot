@@ -57,11 +57,19 @@ def _input(entry: Sendable) -> FSInputFile | str:
     return FSInputFile(entry.path)
 
 
-async def send_one(reply: Reply, entry: Sendable) -> str | None:
+def missing_note(sent: int, total: int) -> str | None:
+    """A caption rather than a message of its own: it stays with the album."""
+    if sent >= total:
+        return None
+    return f"⚠️ sent {sent} of {total}, the rest failed to download"
+
+
+async def send_one(reply: Reply, entry: Sendable,
+                   caption: str | None = None) -> str | None:
     """A single-media post keeps the richer video treatment."""
     item = entry.item
     if not item.is_video:
-        sent = await reply.photo(_input(entry))
+        sent = await reply.photo(_input(entry), caption=caption)
         return sent.photo[-1].file_id if sent.photo else None
 
     sent = await reply.video(
@@ -70,16 +78,18 @@ async def send_one(reply: Reply, entry: Sendable) -> str | None:
         width=item.width or None,
         height=item.height or None,
         supports_streaming=True,
+        caption=caption,
     )
     return sent.video.file_id if sent.video else None
 
 
-async def send_album(reply: Reply, entries: list[Sendable]) -> None:
+async def send_album(reply: Reply, entries: list[Sendable],
+                     caption: str | None = None) -> None:
     """Telegram media groups mix photos and videos, so a carousel arrives whole.
 
     Each item gets its own file_id, so albums are sent but not cached.
     """
-    album = MediaGroupBuilder()
+    album = MediaGroupBuilder(caption=caption)
     for entry in entries:
         media = _input(entry)
         if entry.item.is_video:

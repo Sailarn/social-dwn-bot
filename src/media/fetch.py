@@ -9,7 +9,7 @@ from pathlib import Path
 import yt_dlp
 
 from src.core.config import Config
-from src.core.errors import ClipRejected, ClipUnavailable, as_user_error
+from src.core.errors import AlbumIncomplete, ClipRejected, ClipUnavailable, as_user_error
 from src.core.limits import (
     ALBUM_TOTAL_BYTES,
     DIRECT_FETCH_CHUNK_BYTES,
@@ -20,7 +20,7 @@ from src.core.limits import (
 )
 from src.core.models import ClipInfo, DownloadedItem, MediaItem
 from src.core.resources import ensure_disk
-from src.core.retry import MISSING_AUDIO
+from src.core.retry import MISSING_AUDIO, THROTTLED
 from src.core.urlguard import UnsafeUrl, open_public
 from src.media.transcode import has_audio, make_playable, shrink_to_limit
 from src.media.ytdlp import media_options
@@ -143,10 +143,15 @@ def _download_image(item: MediaItem, destination: Path, index: int) -> Path:
 
 def download_items(url: str, info: ClipInfo, destination: Path,
                    config: Config) -> list[DownloadedItem]:
-    """Blocking download of every item in the post; call this off the event loop."""
+    """Blocking download of every item in the post; call this off the event loop.
+
+    Raises AlbumIncomplete, with what did arrive, when some items failed for a
+    reason that another try or another source could get past.
+    """
     ensure_disk(destination, config.min_free_disk_mb)
     downloaded: list[DownloadedItem] = []
     used_bytes = 0
+    failure: ClipUnavailable | None = None
 
     for index, item in enumerate(info.items):
         item_directory = destination / UNSAFE_FILENAME_CHARS.sub("_", f"{index}")
@@ -165,6 +170,14 @@ def download_items(url: str, info: ClipInfo, destination: Path,
                 raise
             log.info("skipping item %d of %d: not sendable", index + 1, len(info.items))
             continue
+        except ClipUnavailable as error:
+            if not info.is_album:
+                raise
+            log.info("item %d of %d failed: %s", index + 1, len(info.items), error)
+            failure = failure or error
+            if error.reason == THROTTLED:
+                break   # asking for the rest would only deepen it
+            continue
 
         size = path.stat().st_size
         # Keep at least one item: the budget bounds albums, not single posts.
@@ -176,5 +189,7 @@ def download_items(url: str, info: ClipInfo, destination: Path,
         downloaded.append(DownloadedItem(path=path, item=item))
 
     if not downloaded:
-        raise ClipUnavailable("nothing could be downloaded", "no_file")
+        raise failure or ClipUnavailable("nothing could be downloaded", "no_file")
+    if failure:
+        raise AlbumIncomplete(failure, downloaded) from failure
     return downloaded

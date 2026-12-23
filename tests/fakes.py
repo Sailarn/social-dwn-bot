@@ -48,8 +48,8 @@ class FakeTextReply:
         """It stops being text: the media is counted like any other send."""
         self.text = None
         if isinstance(media, InputMediaVideo):
-            return await self.parent.reply_video(media.media)
-        return await self.parent.reply_photo(media.media)
+            return await self.parent.reply_video(media.media, caption=media.caption)
+        return await self.parent.reply_photo(media.media, caption=media.caption)
 
     async def delete(self):
         self.deleted = True
@@ -76,6 +76,7 @@ class FakeMessage:
         self.videos: list = []
         self.photos: list = []
         self.albums: list = []
+        self.captions: list[str | None] = []   # of single photos and videos
 
     @property
     def sends(self) -> int:
@@ -98,10 +99,12 @@ class FakeMessage:
 
     async def reply_video(self, media, **kwargs):
         self.videos.append(media)
+        self.captions.append(kwargs.get("caption"))
         return FakeSent("VIDEOID")
 
     async def reply_photo(self, media, **kwargs):
         self.photos.append(media)
+        self.captions.append(kwargs.get("caption"))
         return FakeSent("PHOTOID")
 
     async def reply_media_group(self, media, **kwargs):

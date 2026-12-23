@@ -139,7 +139,8 @@ async def _fetch_and_send(reply: Reply, services: Services, attempt: pipeline.At
 
     info, file_id, size = await _download_and_send(reply, services, attempt, info)
     event.outcome, event.bytes, event.source = "sent", size, info.source
-    if file_id:
+    # An album cut down to one item has a file_id too; the post is not that item.
+    if file_id and not info.is_album:
         value = send.cache_value(info.kind, file_id)
         await asyncio.to_thread(cache.put, info.key, value)
         await asyncio.to_thread(cache.put, url_key, value)
@@ -173,7 +174,9 @@ async def _send(reply: Reply, services: Services, info: ClipInfo,
     log.info("sending %s (%s, %d item(s), %d bytes%s)", info.key, info.kind.value,
              len(entries), size, ", by url" if isinstance(entries[0], LinkedItem) else "")
     await services.chat_pacer.wait(reply.message.chat.id)
+    note = send.missing_note(len(entries), len(info.items))
     if len(entries) > 1:
-        await send.with_flood_retry(lambda: send.send_album(reply, entries))
+        await send.with_flood_retry(lambda: send.send_album(reply, entries, note))
         return None, size
-    return await send.with_flood_retry(lambda: send.send_one(reply, entries[0])), size
+    return await send.with_flood_retry(
+        lambda: send.send_one(reply, entries[0], note)), size

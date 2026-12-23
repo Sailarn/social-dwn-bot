@@ -36,6 +36,9 @@ untested and may not work at all.
   away and turns into the video, photo or error when it is ready. Behind other
   links it reads "⏳ queued, 2 ahead" until its turn. A carousel arrives as a
   fresh album and the placeholder disappears.
+- **A post that only partly downloads** is sent anyway, once a retry and the other
+  sources have failed to get all of it. The caption says so: "sent 2 of 3, the rest
+  failed to download".
 - **A restart does not leave "loading…" forever.** A link dropped by a restart
   has its placeholder changed to ask for the link again.
 - **Nothing is stored.** The file is deleted as soon as Telegram has it.

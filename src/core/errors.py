@@ -32,6 +32,15 @@ class ClipUnavailable(MediaError):
     default_reason = "failed"
 
 
+class AlbumIncomplete(ClipUnavailable):
+    """Some items of a post failed. Carries the ones that did not, to be sent
+    when no other way gets the whole post."""
+
+    def __init__(self, cause: ClipUnavailable, downloaded: list):
+        super().__init__(str(cause), cause.reason)
+        self.downloaded = downloaded
+
+
 @dataclass(frozen=True)
 class _ErrorRule:
     pattern: re.Pattern
