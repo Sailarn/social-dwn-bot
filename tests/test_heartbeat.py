@@ -10,6 +10,7 @@ import contextlib
 import pytest
 
 from src.core import heartbeat
+from src.core.config import Config
 
 
 class FakeResponse:
@@ -138,3 +139,35 @@ def test_its_warnings_carry_the_name_it_runs_under(monkeypatch, caplog):
         asyncio.run(scenario())
     assert "keep-awake returned 403" in caplog.text
     assert "keep-awake every 60s" in caplog.text
+
+
+def test_success_is_reported_now_and_then(session, monkeypatch, caplog):
+    """Silence in the log used to mean either "all well" or "stopped"."""
+    monkeypatch.setattr(heartbeat, "REPORT_INTERVAL_SECONDS", 0.02)
+    with caplog.at_level("INFO"):
+        asyncio.run(run_briefly("https://hc-ping.com/abc", 0.01, cycles=6))
+    assert "pings answered since the last report" in caplog.text
+
+
+class TestStart:
+    def names_started(self, monkeypatch, config):
+        started = []
+
+        async def record(url, interval_seconds, name="heartbeat"):
+            started.append((name, url, interval_seconds))
+
+        async def scenario():
+            await asyncio.gather(*heartbeat.start(config))
+
+        monkeypatch.setattr(heartbeat, "run", record)
+        asyncio.run(scenario())
+        return started
+
+    def test_nothing_configured_starts_nothing(self, monkeypatch):
+        assert self.names_started(monkeypatch, Config(bot_token="x")) == []
+
+    def test_each_configured_url_is_pinged(self, monkeypatch):
+        config = Config(bot_token="x", heartbeat_url="https://a", heartbeat_interval_seconds=60,
+                        keep_awake_url="https://b", keep_awake_interval_seconds=300)
+        assert self.names_started(monkeypatch, config) == [
+            ("heartbeat", "https://a", 60), ("keep-awake", "https://b", 300)]

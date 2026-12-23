@@ -6,10 +6,10 @@ import sys
 
 import pytest
 
-from src import app
 from src.core.config import Config
 from src.storage.cache import FileIdCache
 from src.storage.database import Database
+from src.storage.opening import open_databases
 from src.storage.stats import EventLog
 
 
@@ -191,7 +191,7 @@ class TestTurso:
 
 class TestChoosingStorage:
     def test_local_files_without_turso(self, tmp_path):
-        cache, events = app._open_databases(Config(bot_token="x", data_dir=tmp_path))
+        cache, events = open_databases(Config(bot_token="x", data_dir=tmp_path))
         assert cache.label.endswith("sent_clips.db")
         assert events.label.endswith("events.db")
 
@@ -200,11 +200,11 @@ class TestChoosingStorage:
         monkeypatch.setattr(Database, "turso", classmethod(lambda cls, url, token: shared))
         config = Config(bot_token="x", data_dir=tmp_path,
                         turso_database_url="libsql://x.turso.io")
-        assert app._open_databases(config) == (shared, shared)
+        assert open_databases(config) == (shared, shared)
 
     def test_unreachable_turso_falls_back_to_local(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Database, "turso", classmethod(lambda cls, url, token: None))
         config = Config(bot_token="x", data_dir=tmp_path,
                         turso_database_url="libsql://x.turso.io")
-        cache, _ = app._open_databases(config)
+        cache, _ = open_databases(config)
         assert cache.label.endswith("sent_clips.db")
