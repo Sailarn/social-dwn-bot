@@ -19,20 +19,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tests.fakes import FakeBot, FakeMessage, FakeNotifier, make_download, make_probe
-
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.pacing import Pacer, PlatformPacer
 from src.core.queueing import DownloadQueue
 from src.media import extract, fetch
 from src.storage.cache import FileIdCache
+from src.storage.database import Database
 from src.storage.pending import PendingReplies
 from src.storage.ratelimit import RateLimiter
 from src.storage.stats import EventLog
 from src.telegram import delivery, handlers
 from src.telegram.services import Services
-from src.storage.database import Database
+from tests.fakes import FakeBot, FakeMessage, FakeNotifier, make_download, make_probe
+
 
 async def sample_latency(url: str, stop: asyncio.Event, samples: list,
                          interval: float = 0.5) -> None:
@@ -217,6 +217,7 @@ async def scenario_cotenancy(workdir, count, concurrency):
 async def scenario_transcode(workdir, clips):
     """Real ffmpeg, to prove serialisation holds and the co-hosted app survives."""
     import subprocess
+
     from src.media import transcode
 
     workdir.mkdir(parents=True, exist_ok=True)
