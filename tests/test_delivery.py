@@ -17,7 +17,7 @@ from src.core.pacing import Pacer, PlatformPacer
 from src.core.queueing import DownloadQueue
 from src.media import extract, fetch
 from src.storage.reports import Reports
-from src.telegram import delivery
+from src.telegram import delivery, progress
 from src.telegram.reply import LOADING_TEXT, NEXT_UP_TEXT
 
 URL = "https://instagram.com/p/ABC/"
@@ -218,11 +218,11 @@ class TestProgress:
                 raise RuntimeError("Too Many Requests")
 
     def test_repeats_while_the_work_runs_and_stops_after(self, monkeypatch):
-        monkeypatch.setattr(delivery, "CHAT_ACTION_REFRESH_SECONDS", 0.01)
+        monkeypatch.setattr(progress, "CHAT_ACTION_REFRESH_SECONDS", 0.01)
         bot = self.Bot()
 
         async def slow_work():
-            async with delivery.showing_progress(bot, 1):
+            async with progress.showing_progress(bot, 1):
                 await asyncio.sleep(0.05)
             after = bot.actions
             await asyncio.sleep(0.03)
@@ -233,10 +233,10 @@ class TestProgress:
         assert bot.actions == after, "must stop when the work is done"
 
     def test_a_failing_action_never_fails_the_delivery(self, monkeypatch):
-        monkeypatch.setattr(delivery, "CHAT_ACTION_REFRESH_SECONDS", 0.01)
+        monkeypatch.setattr(progress, "CHAT_ACTION_REFRESH_SECONDS", 0.01)
 
         async def work():
-            async with delivery.showing_progress(self.Bot(fail=True), 1):
+            async with progress.showing_progress(self.Bot(fail=True), 1):
                 await asyncio.sleep(0.03)
             return "done"
 

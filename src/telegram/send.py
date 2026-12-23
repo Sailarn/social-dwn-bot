@@ -1,7 +1,9 @@
 """Putting media into a chat."""
 
+import asyncio
 import logging
 
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.types import FSInputFile
 from aiogram.utils.media_group import MediaGroupBuilder
 
@@ -13,6 +15,20 @@ log = logging.getLogger(__name__)
 # Cached values carry the media kind so a cache hit can be sent without
 # re-fetching metadata to find out what it is.
 CACHE_VALUE_SEPARATOR = "|"
+
+# Telegram answers a flood with a 429 carrying how long to wait. Honour it once;
+# a second one means the pacing is wrong, not that we should keep hammering.
+FLOOD_RETRY_GRACE_SECONDS = 1
+
+
+async def with_flood_retry(operation):
+    """Telegram's own rate limit, obeyed rather than fought."""
+    try:
+        return await operation()
+    except TelegramRetryAfter as error:
+        log.warning("telegram asked for %ss before the next send", error.retry_after)
+        await asyncio.sleep(error.retry_after + FLOOD_RETRY_GRACE_SECONDS)
+        return await operation()
 
 
 def cache_value(kind: MediaKind, file_id: str) -> str:

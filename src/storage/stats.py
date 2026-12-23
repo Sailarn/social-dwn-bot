@@ -35,8 +35,10 @@ _VOLATILE = re.compile(
 
 
 
-@dataclass(frozen=True)
+@dataclass
 class Event:
+    """One delivery. Filled in as it goes, recorded once at the end."""
+
     outcome: str
     platform: str | None = None
     kind: str | None = None
