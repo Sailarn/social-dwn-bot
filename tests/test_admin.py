@@ -160,7 +160,7 @@ class TestErrors:
                          config=config, services=services_for(log))
         assert "Render" in message.sent
         assert "5386ee" in message.sent
-        assert "pm2" not in message.sent
+        assert "docker" not in message.sent
         assert_valid_html(message.sent)
 
     def test_unknown_id_is_reported(self, tmp_path, admin_config):

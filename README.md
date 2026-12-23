@@ -37,7 +37,7 @@ in, which means no port forwarding, no tunnel, no domain, no certificate and no
 public IP. It runs behind NAT with no configuration, which is what makes a machine
 at home a practical place to put it.
 
-That choice also keeps it portable: the same process runs on a Pi, a VPS or a
+That choice also keeps it portable: the same process runs on a home machine, a VPS or a
 container host without changing a line. See
 [docs/HOSTING.md](docs/HOSTING.md) for the trade-offs of moving it off a home
 connection — the short version is that a residential IP is the single biggest
@@ -55,13 +55,14 @@ advantage this design has.
 git clone https://github.com/Sailarn/social-dwn-bot.git social-download-tg
 cd social-download-tg
 cp .env.example .env          # put BOT_TOKEN in it
-./deploy/install-pi.sh        # installs ffmpeg, builds a venv, starts under PM2
+docker compose up -d --build
 ```
 
 That is it. Add the bot to a group and post a link.
 
-Prefer Docker? `docker compose up -d --build`. Prefer systemd? See
-`deploy/social-download-tg.service`.
+Without Docker: install ffmpeg and Python 3.11 or newer, then
+`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` and
+`.venv/bin/python bot.py`, kept running by whatever you use for that.
 
 ## ⚠️ Read this before adding it to a group
 
@@ -90,9 +91,8 @@ a CPU, and a disk that is wiped on every deploy, so the cache and stats live in 
 [Turso](https://turso.tech) database. Instagram refuses datacenter addresses, which is
 what the optional Apify step is for. [docs/HOSTING.md](docs/HOSTING.md) has the setup.
 
-It ran on a Raspberry Pi 4 before that and still runs on any small machine with Python
-3.11 or newer and ffmpeg. Measured there: about 180 MB resident, and a typical clip delivered in 2-4
-seconds. Re-encodes run one at a time, and the bot refuses work when the
+It runs just as well on any small machine with Docker, or with Python 3.11 or newer and
+ffmpeg. It takes about 180 MB of memory. Re-encodes run one at a time, and the bot refuses work when the
 machine is low on disk or memory.
 
 ## Development
@@ -121,15 +121,10 @@ so they cannot get your IP throttled.
 ## Keeping it working
 
 yt-dlp breaks whenever a platform changes its player, and that is by far the most
-likely reason this bot ever stops working. `deploy/update-ytdlp.sh` upgrades it and
-restarts the bot only if the version actually changed. Run it daily:
-
-```
-0 5 * * * /path/to/social-download-tg/deploy/update-ytdlp.sh >> /path/to/data/ytdlp-update.log 2>&1
-```
-
-On Render there is no such script: raise the `yt-dlp` version in `requirements.txt` and
-deploy, or the build may reuse its cached copy. The startup log names the version in use.
+likely reason this bot ever stops working. When links start failing, raise the `yt-dlp`
+version in `requirements.txt` and deploy (or rebuild the image): without a new version
+there, the build may reuse its cached copy. The startup log and `/health` name the
+version in use.
 
 ## Notes
 

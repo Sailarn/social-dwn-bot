@@ -176,8 +176,7 @@ def _log_hint(request_id: str, config: Config) -> list[str]:
         return ["<b>full log:</b> Render → Logs → search",
                 f"<code>{fmt.esc(request_id)}</code>"]
     return ["<b>full log on the host:</b>",
-            f"<code>grep {fmt.esc(request_id)} "
-            f"~/.pm2/logs/social-download-tg-error.log</code>"]
+            f"<code>docker compose logs | grep {fmt.esc(request_id)}</code>"]
 
 
 def _error_detail(reports: Reports, fingerprint: str, config: Config) -> str:

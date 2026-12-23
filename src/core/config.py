@@ -129,7 +129,7 @@ def _resolve_cookies(configured_path: str, data_dir: Path) -> Path | None:
 
 
 def load_config() -> Config:
-    # Docker and systemd load .env for us; PM2 and a bare shell do not.
+    # Docker Compose loads .env for us; a bare shell does not.
     # Real environment variables still win over the file.
     load_dotenv()
 
