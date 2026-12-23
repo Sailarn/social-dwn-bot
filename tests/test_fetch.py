@@ -1,10 +1,10 @@
 """Downloading a post's items, and reusing the probe's result."""
 
 import io
-import urllib.request
 
 import pytest
 
+from src.core import urlguard
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.limits import ALBUM_TOTAL_BYTES, PHOTO_UPLOAD_LIMIT_BYTES
 from src.core.models import ClipInfo, MediaItem, MediaKind
@@ -42,7 +42,7 @@ def info_of(*items):
 
 class TestImages:
     def test_writes_one_file_per_item(self, monkeypatch, tmp_path, config):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\xff\xd8\xffdata"))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\xff\xd8\xffdata"))
         downloaded = fetch.download_items(
             "u", info_of(photo("https://cdn.example/a.jpg"), photo("https://cdn.example/b.jpg")),
             tmp_path, config)
@@ -51,21 +51,21 @@ class TestImages:
 
     def test_items_get_separate_directories(self, monkeypatch, tmp_path, config):
         """Two items must not overwrite each other's file."""
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"x"))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"x"))
         downloaded = fetch.download_items(
             "u", info_of(photo(), photo()), tmp_path, config)
         assert downloaded[0].path != downloaded[1].path
 
     def test_oversized_image_is_rejected(self, monkeypatch, tmp_path, config):
         too_big = b"x" * (PHOTO_UPLOAD_LIMIT_BYTES + 1)
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(too_big))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(too_big))
         with pytest.raises(ClipRejected, match="10 MB"):
             fetch.download_items("u", info_of(photo()), tmp_path, config)
 
     def test_fetch_failure_is_retryable(self, monkeypatch, tmp_path, config):
         def boom(request, timeout=None):
             raise OSError("connection reset")
-        monkeypatch.setattr(urllib.request, "urlopen", boom)
+        monkeypatch.setattr(urlguard._opener, "open", boom)
         with pytest.raises(ClipUnavailable) as caught:
             fetch.download_items("u", info_of(photo()), tmp_path, config)
         assert caught.value.reason == "image_fetch_failed"
@@ -80,7 +80,7 @@ class TestAlbumBudget:
 
     def test_stops_once_the_budget_is_spent(self, monkeypatch, tmp_path, config):
         half = b"x" * (ALBUM_TOTAL_BYTES // 2 + 1)
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(half))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(half))
         monkeypatch.setattr(fetch, "PHOTO_UPLOAD_LIMIT_BYTES", ALBUM_TOTAL_BYTES)
         downloaded = fetch.download_items(
             "u", info_of(photo(), photo(), photo()), tmp_path, config)
@@ -89,7 +89,7 @@ class TestAlbumBudget:
     def test_a_single_large_item_is_still_sent(self, monkeypatch, tmp_path, config):
         """The budget bounds albums, not single posts."""
         big = b"x" * (ALBUM_TOTAL_BYTES + 1)
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(big))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(big))
         monkeypatch.setattr(fetch, "PHOTO_UPLOAD_LIMIT_BYTES", ALBUM_TOTAL_BYTES * 2)
         assert len(fetch.download_items("u", info_of(photo()), tmp_path, config)) == 1
 
@@ -138,7 +138,7 @@ class TestPartialFailures:
             def __enter__(self): return self
             def __exit__(self, *exc): return False
 
-        monkeypatch.setattr(urllib.request, "urlopen",
+        monkeypatch.setattr(urlguard._opener, "open",
                             lambda request, timeout=None: Response(next(payloads)))
         downloaded = fetch.download_items(
             "u", info_of(photo(), photo(), photo()), tmp_path, config)
@@ -146,7 +146,7 @@ class TestPartialFailures:
 
     def test_a_single_bad_item_still_fails(self, monkeypatch, tmp_path, config):
         too_big = b"x" * (PHOTO_UPLOAD_LIMIT_BYTES + 1)
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(too_big))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(too_big))
         with pytest.raises(ClipRejected):
             fetch.download_items("u", info_of(photo()), tmp_path, config)
 
@@ -165,7 +165,7 @@ class TestUnsafeImageUrls:
         addresses = iter([["192.168.1.1"], ["93.184.216.34"], ["93.184.216.34"]])
         monkeypatch.setattr("src.core.urlguard.resolved_addresses",
                             lambda host: next(addresses))
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"ok"))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"ok"))
         downloaded = fetch.download_items(
             "u", info_of(photo(), photo(), photo()), tmp_path, config)
         assert len(downloaded) == 2
@@ -193,7 +193,7 @@ class TestDirectVideo:
 
     def test_is_streamed_to_disk_and_made_playable(self, monkeypatch, tmp_path, config,
                                                     conversions):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 1000))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 1000))
         [item] = fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
                                       tmp_path, config)
         assert item.path.stat().st_size == 1000
@@ -201,7 +201,7 @@ class TestDirectVideo:
 
     def test_separate_audio_is_fetched_and_joined(self, monkeypatch, tmp_path, config,
                                                   conversions):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 500))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 500))
         fetch.download_items("https://instagram.com/reel/X",
                              info_of(self.video(audio_url="https://cdn.example/a.m4a")),
                              tmp_path, config)
@@ -209,7 +209,7 @@ class TestDirectVideo:
 
     def test_a_huge_file_is_refused_not_filled(self, monkeypatch, tmp_path, config):
         monkeypatch.setattr(fetch, "DIRECT_VIDEO_MAX_BYTES", 500)
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 1000))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 1000))
         with pytest.raises(ClipRejected) as caught:
             fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
                                  tmp_path, config)
@@ -219,7 +219,7 @@ class TestDirectVideo:
         """So the pipeline can fall back to cookies."""
         def refuse(request, timeout=None):
             raise OSError("HTTP Error 403: Forbidden")
-        monkeypatch.setattr(urllib.request, "urlopen", refuse)
+        monkeypatch.setattr(urlguard._opener, "open", refuse)
         with pytest.raises(ClipUnavailable):
             fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
                                  tmp_path, config)
@@ -227,7 +227,7 @@ class TestDirectVideo:
     def test_a_silent_file_from_a_post_with_sound_is_refused(self, monkeypatch, tmp_path,
                                                             config, conversions):
         """Sent as is it plays without sound; refused, cookies get the real file."""
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 100))
         monkeypatch.setattr(fetch, "has_audio", lambda path: False)
         with pytest.raises(ClipUnavailable) as caught:
             fetch.download_items("https://instagram.com/reel/X",
@@ -238,7 +238,7 @@ class TestDirectVideo:
     @pytest.mark.parametrize("found", [True, None])
     def test_audio_present_or_unreadable_goes_ahead(self, monkeypatch, tmp_path, config,
                                                     conversions, found):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 100))
         monkeypatch.setattr(fetch, "has_audio", lambda path: found)
         fetch.download_items("https://instagram.com/reel/X",
                              info_of(self.video(expects_audio=True)), tmp_path, config)
@@ -246,7 +246,7 @@ class TestDirectVideo:
 
     def test_separate_audio_needs_no_check(self, monkeypatch, tmp_path, config,
                                            conversions):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 100))
         monkeypatch.setattr(fetch, "has_audio", lambda path: False)
         fetch.download_items(
             "https://instagram.com/reel/X",
@@ -256,7 +256,7 @@ class TestDirectVideo:
 
     def test_a_post_without_sound_is_not_checked(self, monkeypatch, tmp_path, config,
                                                  conversions):
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen(b"\x00" * 100))
+        monkeypatch.setattr(urlguard._opener, "open", fake_urlopen(b"\x00" * 100))
         monkeypatch.setattr(fetch, "has_audio", lambda path: False)
         fetch.download_items("https://instagram.com/reel/X", info_of(self.video()),
                              tmp_path, config)

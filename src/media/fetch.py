@@ -20,7 +20,7 @@ from src.core.limits import (
 )
 from src.core.models import ClipInfo, DownloadedItem, MediaItem
 from src.core.resources import ensure_disk
-from src.core.urlguard import UnsafeUrl, ensure_safe
+from src.core.urlguard import UnsafeUrl, open_public
 from src.core.retry import MISSING_AUDIO
 from src.media.transcode import has_audio, make_playable, shrink_to_limit
 from src.media.ytdlp import media_options
@@ -106,21 +106,17 @@ def _fetch_direct(url: str, target: Path, max_bytes: int, what: str) -> Path:
     We fetch this URL ourselves, so yt-dlp's extractor allowlist does not cover
     it. It came from a platform's JSON, a scraper, or a third-party mirror.
     """
-    try:
-        ensure_safe(url)
-    except UnsafeUrl as error:
-        raise ClipRejected(f"refusing that {what}: {error}", "unsafe_url") from error
-
     request = urllib.request.Request(url, headers={"User-Agent": IMAGE_USER_AGENT})
     written = 0
     try:
-        with (urllib.request.urlopen(request, timeout=IMAGE_FETCH_TIMEOUT_SECONDS)
-              as response, target.open("wb") as file):
+        with (open_public(request, IMAGE_FETCH_TIMEOUT_SECONDS) as response, target.open("wb") as file):
             while chunk := response.read(DIRECT_FETCH_CHUNK_BYTES):
                 written += len(chunk)
                 if written > max_bytes:
                     raise ClipRejected(f"{what} is too big to fetch", f"{what}_too_big")
                 file.write(chunk)
+    except UnsafeUrl as error:
+        raise ClipRejected(f"refusing that {what}: {error}", "unsafe_url") from error
     except OSError as error:
         raise ClipUnavailable(f"{what} fetch failed: {error}",
                               f"{what}_fetch_failed") from error

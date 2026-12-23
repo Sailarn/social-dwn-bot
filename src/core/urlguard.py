@@ -7,12 +7,14 @@ photos, from a third-party mirror. A compromised or hostile source could hand us
 network.
 
 The check is deliberately simple: https only, and the host must not resolve to a
-private, loopback or link-local address.
+private, loopback or link-local address. It runs again on every redirect, since a
+public host can answer with a private one.
 """
 
 import ipaddress
 import logging
 import socket
+import urllib.request
 from urllib.parse import urlparse
 
 log = logging.getLogger(__name__)
@@ -56,3 +58,19 @@ def ensure_safe(url: str) -> None:
     if unsafe:
         log.warning("refusing %s: resolves to %s", parsed.hostname, unsafe)
         raise UnsafeUrl(f"{parsed.hostname} resolves to a non-public address")
+
+
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        ensure_safe(new_url)
+        return super().redirect_request(request, response, code, message, headers, new_url)
+
+
+_opener = urllib.request.build_opener(_CheckedRedirects)
+
+
+def open_public(request: urllib.request.Request, timeout: float):
+    """`urlopen` for a URL we did not choose. Raises UnsafeUrl before contacting
+    any address, first or redirected to, that is not public."""
+    ensure_safe(request.full_url)
+    return _opener.open(request, timeout=timeout)

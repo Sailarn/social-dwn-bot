@@ -16,13 +16,12 @@ import base64
 import binascii
 import json
 import logging
-import urllib.error
 import urllib.parse
 import urllib.request
 
 from src.core.limits import IMAGE_FETCH_TIMEOUT_SECONDS, IMAGE_USER_AGENT
 from src.core.models import ClipInfo, LinkedItem, MediaItem, Source
-from src.core.urlguard import UnsafeUrl, ensure_safe
+from src.core.urlguard import UnsafeUrl, open_public
 
 log = logging.getLogger(__name__)
 
@@ -55,10 +54,9 @@ def is_playable_video_link(url: str) -> bool:
 def _head(url: str) -> tuple[str, int] | None:
     """(MIME type, size) without downloading, or None if unreadable."""
     try:
-        ensure_safe(url)
         request = urllib.request.Request(
             url, method="HEAD", headers={"User-Agent": IMAGE_USER_AGENT})
-        with urllib.request.urlopen(request, timeout=IMAGE_FETCH_TIMEOUT_SECONDS) as response:
+        with open_public(request, IMAGE_FETCH_TIMEOUT_SECONDS) as response:
             mime = (response.headers.get("Content-Type") or "").split(";")[0].strip()
             return mime, int(response.headers.get("Content-Length") or 0)
     except (UnsafeUrl, OSError, ValueError) as error:

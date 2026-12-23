@@ -15,6 +15,8 @@ import logging
 import re
 import urllib.request
 
+from src.core.urlguard import open_public
+
 log = logging.getLogger(__name__)
 
 TWEET_ID_PATTERN = re.compile(r"/status(?:es)?/(\d+)")
@@ -36,7 +38,7 @@ def tweet_id_from(url: str) -> str | None:
 
 def _get_json(url: str) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": BROWSER_USER_AGENT})
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+    with open_public(request, REQUEST_TIMEOUT_SECONDS) as response:
         return json.loads(response.read())
 
 
