@@ -4,6 +4,7 @@ import io
 
 import pytest
 
+from conftest import fake_ydl
 from src.core import urlguard
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.limits import ALBUM_TOTAL_BYTES, PHOTO_UPLOAD_LIMIT_BYTES
@@ -128,6 +129,31 @@ class TestMetadataReuse:
         ydl = FakeYdl()
         fetch.fetch_into(ydl, "https://x/y", None)
         assert ydl.re_extracted and not ydl.reused
+
+
+class TestLeftovers:
+    """A retry reuses the item's directory, so an attempt that died mid-way is
+    still lying there when the next one succeeds."""
+
+    def download(self, monkeypatch, tmp_path, config, files):
+        def write(ydl, urls):
+            for name, size in files.items():
+                (tmp_path / name).write_bytes(b"x" * size)
+
+        monkeypatch.setattr(fetch.yt_dlp, "YoutubeDL", fake_ydl(on_download=write))
+        item = MediaItem(kind=MediaKind.VIDEO, duration_seconds=10)
+        return fetch._download_with_ytdlp("u", item, tmp_path, config, with_cookies=False)
+
+    def test_an_unfinished_file_is_never_sent(self, monkeypatch, tmp_path, config):
+        path = self.download(monkeypatch, tmp_path, config,
+                             {"clip.f137.mp4.part": 900, "clip.f137.mp4.ytdl": 950,
+                              "clip.mp4": 100})
+        assert path.name == "clip.mp4"
+
+    def test_only_an_unfinished_file_is_no_file(self, monkeypatch, tmp_path, config):
+        with pytest.raises(ClipUnavailable) as caught:
+            self.download(monkeypatch, tmp_path, config, {"clip.mp4.part": 900})
+        assert caught.value.reason == "no_file"
 
 
 class TestPartialFailures:

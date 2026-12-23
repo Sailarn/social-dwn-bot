@@ -27,6 +27,8 @@ from src.media.ytdlp import media_options
 
 log = logging.getLogger(__name__)
 
+# What yt-dlp leaves behind when a download dies: never something to send.
+UNFINISHED_SUFFIXES = frozenset({".part", ".ytdl"})
 UNSAFE_FILENAME_CHARS = re.compile(r"[^\w.-]")
 
 
@@ -94,7 +96,8 @@ def _download_with_ytdlp(url: str, item: MediaItem, destination: Path,
                     str(error).replace("\n", " ")[:300])
         raise as_user_error(error) from error
 
-    files = [entry for entry in destination.iterdir() if entry.is_file()]
+    files = [entry for entry in destination.iterdir()
+             if entry.is_file() and entry.suffix not in UNFINISHED_SUFFIXES]
     if not files:
         raise ClipUnavailable("yt-dlp produced no file", "no_file")
     return max(files, key=lambda entry: entry.stat().st_size)
