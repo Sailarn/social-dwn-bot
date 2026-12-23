@@ -1,11 +1,22 @@
 {
-  // A Cloudflare Worker (free plan). Setup: README.md next to this file.
-  "name": "social-download-watchdog",
-  "main": "src/index.js",
-  "compatibility_date": "2026-12-01",
-  // No public address: only the schedule below runs it.
-  "workers_dev": false,
-  "triggers": { "crons": ["*/5 * * * *"] },
-  "kv_namespaces": [{ "binding": "STATE" }],
-  "observability": { "enabled": true }
+	// A Cloudflare Worker (free plan). Setup: README.md next to this file.
+	"name": "social-download-watchdog",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	// No public address: only the schedule below runs it.
+	"workers_dev": false,
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	"kv_namespaces": [
+		{
+			"binding": "STATE",
+			"id": "901df637e02640b7924cb340f6536c94"
+		}
+	],
+	"observability": {
+		"enabled": true
+	}
 }
