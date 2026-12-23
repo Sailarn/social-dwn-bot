@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yt_dlp
 
+from src.core import retry
 from src.core.config import Config
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -30,6 +31,12 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "network" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def no_retry_backoff(monkeypatch):
+    """The backoff is real in production; no test should sit through it."""
+    monkeypatch.setattr(retry, "FIRST_DELAY_SECONDS", 0)
 
 
 @pytest.fixture(scope="session")
