@@ -1,7 +1,7 @@
 """Catch-all for handler bugs, so they show up in /errors rather than only in the log.
 
 The delivery path records its own failures. Everything else — a command handler
-raising, a Telegram API rejection — used to surface only in the Pi log, which is
+raising, a Telegram API rejection — used to surface only in the log, which is
 exactly where a bug hides when nobody is grepping.
 """
 

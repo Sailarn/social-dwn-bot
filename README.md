@@ -4,8 +4,8 @@ A Telegram bot that turns a social media link into the actual video or photo, in
 the chat, as a real Telegram attachment rather than a preview.
 
 Post an Instagram, X or TikTok link; the bot replies with the media. It is built
-to run on a small always-on machine at home — a Raspberry Pi, an old laptop — with
-no inbound networking, no domain and no TLS certificate.
+to run on very little: a free container host, or a small always-on machine at home,
+with no domain and no TLS certificate to look after.
 
 ```
 you:  https://www.instagram.com/reel/Cx1y2z3AbCd/
@@ -52,7 +52,7 @@ advantage this design has.
 3. **Install and run:**
 
 ```bash
-git clone <your-fork> social-download-tg
+git clone https://github.com/Sailarn/social-dwn-bot.git social-download-tg
 cd social-download-tg
 cp .env.example .env          # put BOT_TOKEN in it
 ./deploy/install-pi.sh        # installs ffmpeg, builds a venv, starts under PM2
@@ -83,33 +83,24 @@ Either list restricts the bot; setting one is enough. `RATE_LIMIT_PER_HOUR`
 Everything else is configured through `.env` — every setting is documented inline
 in [.env.example](.env.example).
 
-## The machine it runs on
+## Where it runs
 
-Developed and running in production on:
+In production on [Render](https://render.com)'s free tier: 512 MB of memory, a tenth of
+a CPU, and a disk that is wiped on every deploy, so the cache and stats live in a
+[Turso](https://turso.tech) database. Instagram refuses datacenter addresses, which is
+what the optional Apify step is for. [docs/HOSTING.md](docs/HOSTING.md) has the setup.
 
-| | |
-|---|---|
-| Board | Raspberry Pi 4 Model B Rev 1.4 |
-| CPU | 4 × Cortex-A72 (arm64) |
-| Memory | 4 GB |
-| Storage | 117 GB SSD over USB |
-| OS | Debian 13 (trixie), kernel 6.12 |
-| Runtime | Python 3.13, ffmpeg 7.1 |
-
-It shares that Pi with another web application, which shaped several decisions:
-re-encodes are serialised and niced, and the bot refuses work when the machine is
-low on disk or memory rather than taking its neighbour down with it.
-
-Measured on that hardware: ~180 MB resident, a typical clip delivered in 2–4
-seconds, and no measurable effect on the co-hosted app's response times during
-downloads.
+It ran on a Raspberry Pi 4 before that and still runs on any small machine with Python
+3.11 or newer and ffmpeg. Measured there: about 180 MB resident, and a typical clip delivered in 2-4
+seconds. Re-encodes run one at a time, and the bot refuses work when the
+machine is low on disk or memory.
 
 ## Development
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
-.venv/bin/python -m pytest                 # ~3s, no network access
+.venv/bin/python -m pytest                 # ~11s, no network access
 .venv/bin/python -m pytest --run-network   # also hits real sites
 .venv/bin/ruff check .
 .venv/bin/python scripts/loadtest.py all   # load tests; stubs both network edges
@@ -136,6 +127,9 @@ restarts the bot only if the version actually changed. Run it daily:
 ```
 0 5 * * * /path/to/social-download-tg/deploy/update-ytdlp.sh >> /path/to/data/ytdlp-update.log 2>&1
 ```
+
+On Render there is no such script: raise the `yt-dlp` version in `requirements.txt` and
+deploy, or the build may reuse its cached copy. The startup log names the version in use.
 
 ## Notes
 

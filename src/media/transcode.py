@@ -32,7 +32,7 @@ PLAYABLE_VIDEO_CODECS = frozenset({"h264"})
 # under the size ceiling, and a constant quality is cheaper to reason about.
 CONVERTED_CRF = 26
 
-# A re-encode is minutes of pegged CPU. Two at once on a Pi, alongside whatever
+# A re-encode is minutes of pegged CPU. Two at once on a small host, alongside whatever
 # else the machine runs, is how it falls over. Threading, not asyncio, because
 # the work happens in a worker thread.
 _transcode_slots = threading.Semaphore(1)
@@ -50,7 +50,7 @@ def _bitrate_budget_kbps(duration_seconds: int, config: Config) -> int:
 
 def _ffmpeg_command(source: Path, target: Path, video_kbps: int) -> list[str]:
     return [
-        # Niced: a re-encode is minutes of pegged CPU on a Pi, and the bot shares
+        # Niced: a re-encode is minutes of pegged CPU, and the bot may share
         # the machine with other applications.
         "nice", "-n", "10",
         "ffmpeg", "-y", "-i", str(source),

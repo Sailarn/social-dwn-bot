@@ -1,6 +1,6 @@
 """Refusing work the machine cannot afford, instead of falling over.
 
-The bot shares a Raspberry Pi with other applications. Running it out of disk or
+The bot may share a small machine with other applications. Running it out of disk or
 memory takes those down too, so a request that would push the machine past a
 floor is declined with a clear message.
 """

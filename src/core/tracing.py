@@ -1,7 +1,7 @@
 """A short id per request, carried into every log line it produces.
 
 This is the link between the two views. `/errors` in Telegram shows the id; the
-full story — including yt-dlp's own error text and any traceback — is in the Pi
+full story — including yt-dlp's own error text and any traceback — is in the
 log under the same id, so finding it is a grep rather than a hunt by timestamp.
 """
 

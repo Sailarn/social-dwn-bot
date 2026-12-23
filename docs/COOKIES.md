@@ -51,7 +51,7 @@ from a cookie'd request the download uses cookies too. That is handled automatic
    flagged. Open the app, scroll, behave like a person for a bit first.
 
 3. **Log in from the same network as the bot.** Sessions are bound to the IP they were
-   created from; one created elsewhere and replayed from the Pi is invalidated much faster.
+   created from; one created elsewhere and replayed from the bot's host is invalidated much faster.
    This is the same reason Instagram is harder from a datacenter than from home.
 
 4. **Export the cookies in Netscape format.** A browser extension such as

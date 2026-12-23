@@ -62,7 +62,7 @@ class Database:
         """Remote only: every query goes to Turso, nothing is kept on disk."""
         try:
             # Imported here: only Turso hosts need it, and it has no wheel for
-            # the Pi's ARM Python.
+            # ARM Python.
             import libsql
 
             def connect():

@@ -19,6 +19,7 @@ __pycache__/
 TODO.md
 docs/RISKS.md
 docs/INTERNALS.md
+docs/decisions.md
 docs/plans/
 docs/done/
 telegraph-token.txt

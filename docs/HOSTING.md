@@ -18,8 +18,9 @@ to the IP it was created from; exporting cookies at home and replaying them from
 datacenter is the pattern platforms watch for, and those sessions die quickly. See
 [COOKIES.md](COOKIES.md).
 
-**So: prefer any always-on machine at home** — a Pi, an old laptop, a NAS. It needs
-no inbound networking at all (see below), so there is nothing to expose.
+**So: an always-on machine at home is the simplest host.** It needs no inbound networking
+at all (see below), so there is nothing to expose. In a datacenter, plan on the Apify step
+for Instagram; that is how the production copy runs on Render.
 
 ## What the bot needs from a host
 
@@ -72,7 +73,8 @@ What each setting in the blueprint is for:
   itself awake: every 5 minutes it fetches its own public `/health`
   (`RENDER_EXTERNAL_URL`, which Render sets), and that request leaves through
   Render's edge and comes back in, so it counts. Nothing to configure;
-  `KEEP_AWAKE_URL=off` turns it off. It cannot wake a service that is already
+  `KEEP_AWAKE_URL=off` turns it off. The log says once an hour how many of these
+  were answered. It cannot wake a service that is already
   asleep, but a deploy or restart starts it anyway. External pingers were the
   first answer and are not reliable: on 2026-11-30 Render's edge started
   answering cron-job.org with 403 (503 while asleep, without waking it), while
@@ -111,8 +113,10 @@ What each setting in the blueprint is for:
   Pick a Turso region near the Render one; every lookup is a network round trip.
 - **Memory.** The memory floor reads the container's cgroup limit, so it refuses
   work before the 512 MB cap OOM-kills the process.
+- **yt-dlp.** Nothing updates it between deploys, and the build may reuse a cached
+  copy. Raise its version in `requirements.txt`; the startup log names the one in use.
 - **CPU.** At 0.1 CPU a re-encode of an over-50 MB clip is slow and can hit the
-  15-minute timeout (`reencode_failed`). Most clips never need one.
+  15-minute timeout (`conversion_timeout`, not retried). Most clips never need one.
 
 Remember: before the first deploy finishes, stop whatever else polls this token.
 
