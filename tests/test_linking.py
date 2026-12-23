@@ -112,7 +112,7 @@ class TestDelivery:
         return make_services(tmp_path)
 
     def deliver(self, message, services, info):
-        attempt = type("Attempt", (), {})()
+        attempt = type("Attempt", (), {"cut": None})()
         downloads = []
 
         async def download(clip, workdir):

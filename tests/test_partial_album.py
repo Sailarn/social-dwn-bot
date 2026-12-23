@@ -14,6 +14,7 @@ from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.models import ClipInfo, Source
 from src.media import apify, extract, fetch, linking
 from src.telegram import delivery
+from src.telegram.outgoing import url_key
 
 URL = "https://instagram.com/p/ABC/"
 
@@ -91,7 +92,7 @@ def test_one_item_left_is_sent_alone_and_never_cached(rig):
     assert len(message.photos) == 1
     assert "1 of 3" in message.captions[0]
     assert rig.services.cache.get("Instagram:album") is None
-    assert rig.services.cache.get(delivery._url_key(URL)) is None
+    assert rig.services.cache.get(url_key(URL)) is None
 
 
 def test_nothing_arriving_is_still_a_failure(rig):

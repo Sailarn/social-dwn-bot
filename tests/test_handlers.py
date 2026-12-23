@@ -6,6 +6,7 @@ import pytest
 from fakes import FakeBot, FakeMessage, make_services
 
 from src.core.config import Config
+from src.media.cut import Cut
 from src.storage.ratelimit import RateLimiter
 from src.telegram import handlers
 
@@ -20,10 +21,12 @@ def rig(tmp_path, monkeypatch):
             self.services = make_services(tmp_path)
             self.events = self.services.events
             self.delivered: list[str] = []
+            self.cuts: list = []
             monkeypatch.setattr(handlers, "deliver_clip", self._deliver)
 
-        async def _deliver(self, message, bot, config, services, url):
+        async def _deliver(self, message, bot, config, services, url, cut):
             self.delivered.append(url)
+            self.cuts.append(cut)
 
         async def handle(self, text, user_id=ME, chat_id=GROUP, config=None,
                          limit=0, caption=None):
@@ -46,6 +49,12 @@ class TestWhatGetsThrough:
     def test_a_supported_link_is_delivered(self, rig):
         run(rig.handle(f"look at this {LINK} nice"))
         assert rig.delivered == [LINK]
+
+    def test_times_after_the_link_ask_for_a_part(self, rig):
+        run(rig.handle(f"{LINK} 6 23"))
+        run(rig.handle(f"{LINK} nice"))
+        assert rig.delivered == [LINK, LINK]
+        assert rig.cuts == [Cut(6, 23), None]
 
     def test_a_link_in_a_caption_counts(self, rig):
         run(rig.handle("", caption=f"photo caption {LINK}"))

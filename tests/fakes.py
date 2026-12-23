@@ -4,7 +4,9 @@ Shared by the test suite and `scripts/loadtest.py`, so both drive the real code
 without reaching Instagram, TikTok, X or Telegram.
 """
 
+import asyncio
 import itertools
+import shutil
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -115,9 +117,16 @@ class FakeMessage:
 class FakeBot:
     def __init__(self):
         self.actions: list = []
+        self.files: dict[str, Path] = {}   # what Telegram would give back
+        self.download_error: Exception | None = None
 
     async def send_chat_action(self, chat_id, action):
         self.actions.append((chat_id, action))
+
+    async def download(self, file_id, destination):
+        if self.download_error is not None:
+            raise self.download_error
+        await asyncio.to_thread(shutil.copy, self.files[file_id], destination)
 
 
 def video_info(key="Instagram:abc", duration=15):

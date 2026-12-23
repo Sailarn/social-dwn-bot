@@ -8,6 +8,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
 from src.core.config import Config
+from src.media.cut import find_cut
 from src.media.links import find_supported_link, platform_of
 from src.storage.ratelimit import RateLimiter
 from src.storage.stats import Event
@@ -19,7 +20,9 @@ router = Router()
 
 HELP_TEXT = (
     "Post an Instagram, X or TikTok link and I'll reply with the video — "
-    "or the photo, if the post is an image."
+    "or the photo, if the post is an image.\n\n"
+    "For a part of a video, add its start and end after the link: "
+    "0 5 is the first 5 seconds, 1:10 1:25 is 15 seconds from 1:10."
 )
 
 
@@ -51,7 +54,8 @@ async def handle_possible_link(
     services: Services,
     rate_limiter: RateLimiter,
 ) -> None:
-    url = find_supported_link(message.text or message.caption or "")
+    text = message.text or message.caption or ""
+    url = find_supported_link(text)
     if url is None:
         return
     if message.from_user is None or not config.is_allowed(
@@ -70,4 +74,4 @@ async def handle_possible_link(
         await message.reply(f"⚠️ rate limit reached, try again in {wait_minutes} min")
         return
 
-    await deliver_clip(message, bot, config, services, url)
+    await deliver_clip(message, bot, config, services, url, find_cut(text))

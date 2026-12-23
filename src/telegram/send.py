@@ -35,12 +35,17 @@ def cache_value(kind: MediaKind, file_id: str) -> str:
     return f"{kind.value}{CACHE_VALUE_SEPARATOR}{file_id}"
 
 
-async def send_cached(reply: Reply, cached: str) -> MediaKind:
+def read_cache_value(cached: str) -> tuple[MediaKind, str]:
     kind, separator, file_id = cached.partition(CACHE_VALUE_SEPARATOR)
     if not separator:
         # Rows written before photos existed are bare video file_ids.
-        kind, file_id = MediaKind.VIDEO.value, cached
-    if kind == MediaKind.PHOTO.value:
+        return MediaKind.VIDEO, cached
+    return (MediaKind.PHOTO if kind == MediaKind.PHOTO.value else MediaKind.VIDEO), file_id
+
+
+async def send_cached(reply: Reply, cached: str) -> MediaKind:
+    kind, file_id = read_cache_value(cached)
+    if kind is MediaKind.PHOTO:
         await reply.photo(file_id)
         return MediaKind.PHOTO
     await reply.video(file_id, supports_streaming=True)

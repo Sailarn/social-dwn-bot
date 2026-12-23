@@ -22,6 +22,8 @@ from src.core.errors import AlbumIncomplete, ClipRejected, ClipUnavailable, Medi
 from src.core.models import ClipInfo, DownloadedItem, Source
 from src.core.retry import with_retries
 from src.media import apify, extract, fetch
+from src.media.cut import Cut, fit, source_config
+from src.media.cut_file import cut_download
 from src.media.links import platform_of
 
 log = logging.getLogger(__name__)
@@ -53,24 +55,38 @@ def _what_arrived(failure: ClipUnavailable) -> list[DownloadedItem]:
 class Attempt:
     """One post's way through the steps. `trail` records every step tried, in
     order — including ones that failed, since a failed Apify run still costs
-    credit and a failed cookie request still spends the account."""
+    credit and a failed cookie request still spends the account.
 
-    def __init__(self, url: str, config: Config, alert: Alert):
+    `cut` is the part of the video to send. Reading the post settles it: None if
+    the times turn out to mean the whole of it."""
+
+    def __init__(self, url: str, config: Config, alert: Alert, cut: Cut | None = None):
         self.url = url
         self.config = config
+        self.cut = cut
+        self.source_config = source_config(config) if cut else config
         self.alert = alert
         self.trail: list[str] = []
 
     async def resolve(self) -> ClipInfo:
         """Metadata for the post, from the first step that can read it."""
+        return self._settle_cut(await self._read_post())
+
+    def _settle_cut(self, info: ClipInfo) -> ClipInfo:
+        info, self.cut = fit(info, self.cut, self.config)
+        if self.cut is None:
+            self.source_config = self.config
+        return info
+
+    async def _read_post(self) -> ClipInfo:
         failure = await self._anonymous_or_skip()
         if isinstance(failure, ClipInfo):
             return failure
 
         steps = []
-        if _apify_could_help(failure, self.url, self.config):
+        if _apify_could_help(failure, self.url, self.source_config):
             steps.append(self._apify)
-        if extract.cookies_could_help(failure.reason, self.url, self.config):
+        if extract.cookies_could_help(failure.reason, self.url, self.source_config):
             steps.append(self._cookies)
 
         shown = failure
@@ -94,12 +110,12 @@ class Attempt:
         """
         platform = platform_of(self.url)
         if (platform in self.config.skip_anonymous_platforms
-                and apify.applies_to(self.url, self.config)):
+                and apify.applies_to(self.url, self.source_config)):
             return ClipUnavailable(f"anonymous skipped for {platform}", "site_throttled")
         self.trail.append(Source.ANONYMOUS)
         try:
             return await with_retries(
-                lambda: extract.probe(self.url, self.config),
+                lambda: extract.probe(self.url, self.source_config),
                 self.config.download_attempts, "probe")
         except MediaError as error:
             return error
@@ -119,7 +135,7 @@ class Attempt:
 
         log.info("apify's media did not download (%s); trying with cookies", failure)
         try:
-            cookie_info = await self._cookies()
+            cookie_info = self._settle_cut(await self._cookies())
             return cookie_info, await self._download_into(cookie_info, workdir)
         except MediaError as error:
             if isinstance(failure, AlbumIncomplete):
@@ -131,7 +147,7 @@ class Attempt:
     async def _apify(self) -> ClipInfo:
         self.trail.append(Source.APIFY)
         try:
-            return await asyncio.to_thread(apify.probe, self.url, self.config)
+            return await asyncio.to_thread(apify.probe, self.url, self.source_config)
         except apify.CreditsExhausted as error:
             if error.first_time:
                 await self.alert(
@@ -143,7 +159,7 @@ class Attempt:
         self.trail.append(Source.COOKIES)
         log.info("trying %s with cookies", self.url)
         return await asyncio.to_thread(
-            extract.probe, self.url, self.config, with_cookies=True)
+            extract.probe, self.url, self.source_config, with_cookies=True)
 
     async def _download_into(self, info: ClipInfo,
                              workdir: Path) -> list[DownloadedItem]:
@@ -151,6 +167,9 @@ class Attempt:
         mistaken for the next attempt's."""
         destination = workdir / info.source
         destination.mkdir(parents=True, exist_ok=True)
-        return await with_retries(
-            lambda: fetch.download_items(self.url, info, destination, self.config),
+        downloaded = await with_retries(
+            lambda: fetch.download_items(self.url, info, destination, self.source_config),
             self.config.download_attempts, "download")
+        if self.cut is None:
+            return downloaded
+        return [await asyncio.to_thread(cut_download, downloaded[0], self.cut, self.config)]

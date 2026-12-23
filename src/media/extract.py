@@ -9,7 +9,7 @@ from src.core.errors import ClipRejected, as_user_error
 from src.core.limits import ALBUM_MAX_ITEMS
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
 from src.media import twitter_photos
-from src.media.links import platform_of
+from src.media.links import as_clock, platform_of
 from src.media.ytdlp import media_options
 
 log = logging.getLogger(__name__)
@@ -22,11 +22,6 @@ COOKIE_RETRY_REASONS = frozenset({"needs_login", "private", "age_restricted"})
 # makes a single request, where a logged-in session may still get through.
 # Opt-in: it spends the session on every post, which is what gets it flagged.
 THROTTLE_COOKIE_PLATFORMS = frozenset({"instagram"})
-
-
-def _as_clock(seconds: int) -> str:
-    minutes, remainder = divmod(seconds, 60)
-    return f"{minutes}m{remainder:02d}s" if minutes else f"{remainder}s"
 
 
 def _has_playable_media(entry: dict) -> bool:
@@ -142,8 +137,8 @@ def probe(url: str, config: Config, *, with_cookies: bool = False) -> ClipInfo:
     if not items:
         if too_long:
             raise ClipRejected(
-                f"clip is {_as_clock(max(too_long))}, "
-                f"limit is {_as_clock(config.max_duration_seconds)}",
+                f"clip is {as_clock(max(too_long))}, "
+                f"limit is {as_clock(config.max_duration_seconds)}",
                 "too_long",
             )
         raise ClipRejected("no video or image in that post", "no_media")

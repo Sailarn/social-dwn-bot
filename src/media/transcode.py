@@ -75,6 +75,22 @@ def _run_ffmpeg(command: list[str], config: Config) -> subprocess.CompletedProce
         raise ClipUnavailable("video conversion timed out", CONVERSION_TIMEOUT) from error
 
 
+def run_in_slot(command: list[str], config: Config) -> subprocess.CompletedProcess:
+    with _transcode_slots:
+        return _run_ffmpeg(command, config)
+
+
+def h264_options() -> list[str]:
+    """Encoding to what every Telegram app plays."""
+    return [
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", str(CONVERTED_CRF),
+        "-pix_fmt", "yuv420p",
+        "-vf", f"scale=-2:'min({MAX_ENCODED_HEIGHT},ih)'",
+        "-fpsmax", str(CONVERTED_MAX_FPS),
+        "-c:a", "aac", "-b:a", f"{AUDIO_BITRATE_KBPS}k",
+    ]
+
+
 def shrink_to_limit(source: Path, duration_seconds: int, config: Config) -> Path:
     """Re-encode an oversized clip so it fits Telegram's upload ceiling."""
     if not shutil.which("ffmpeg"):
@@ -137,16 +153,7 @@ def _playable_command(video: Path, audio: Path | None, target: Path,
     # With separate audio take it from the second input; otherwise keep the
     # video's own audio if it has any ("?" makes it optional).
     audio_map = ["-map", "1:a:0"] if audio else ["-map", "0:a:0?"]
-    if convert:
-        codecs = [
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(CONVERTED_CRF),
-            "-pix_fmt", "yuv420p",
-            "-vf", f"scale=-2:'min({MAX_ENCODED_HEIGHT},ih)'",
-            "-fpsmax", str(CONVERTED_MAX_FPS),
-            "-c:a", "aac", "-b:a", f"{AUDIO_BITRATE_KBPS}k",
-        ]
-    else:
-        codecs = ["-c", "copy"]
+    codecs = h264_options() if convert else ["-c", "copy"]
     return ["nice", "-n", "10", "ffmpeg", "-y", *inputs, "-map", "0:v:0", *audio_map,
             *codecs, "-movflags", "+faststart", str(target)]
 

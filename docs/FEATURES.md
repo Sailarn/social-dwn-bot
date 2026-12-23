@@ -36,6 +36,13 @@ untested and may not work at all.
   away and turns into the video, photo or error when it is ready. Behind other
   links it reads "⏳ queued, 2 ahead" until its turn. A carousel arrives as a
   fresh album and the placeholder disappears.
+- **A part of a video**: two times after the link, start and end, as seconds or `m:ss`.
+  `[link] 0 5` is the first 5 seconds, `[link] 1:10 1:25` is 15 seconds. The original may
+  be up to 20 minutes long, the part up to the usual 5. Anything else after the link,
+  or times past the end, gives the whole video; photos and albums ignore the times. A
+  part of up to 30 seconds starts exactly where asked; a longer one may start a few
+  seconds early, because encoding it would take too long. A video sent before is
+  cut from Telegram's copy when that is under 20 MB.
 - **A post that only partly downloads** is sent anyway, once a retry and the other
   sources have failed to get all of it. The caption says so: "sent 2 of 3, the rest
   failed to download".

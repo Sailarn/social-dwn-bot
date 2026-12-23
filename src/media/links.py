@@ -33,6 +33,17 @@ def find_supported_link(text: str) -> str | None:
     return X_MEDIA_SUFFIX.sub(r"\1", match.group(0).rstrip(TRAILING_PUNCTUATION))
 
 
+def text_after_link(text: str) -> str:
+    """What was written after the link; empty when there is no link."""
+    match = SUPPORTED_LINK_PATTERN.search(text or "")
+    return text[match.end():] if match else ""
+
+
+def as_clock(seconds: int) -> str:
+    minutes, remainder = divmod(seconds, 60)
+    return f"{minutes}m{remainder:02d}s" if minutes else f"{remainder}s"
+
+
 def normalize_url(url: str) -> str:
     """Strip tracking parameters so the same post shared twice is one cache key."""
     parsed = urlparse(url)

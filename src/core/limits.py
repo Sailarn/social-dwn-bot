@@ -35,6 +35,11 @@ APIFY_RUN_TIMEOUT_SECONDS = 150
 DIRECT_VIDEO_MAX_BYTES = 200 * 1024 * 1024
 DIRECT_FETCH_CHUNK_BYTES = 256 * 1024
 
+# A link with times: only the part is sent, so the original may be longer than
+# MAX_DURATION_SECONDS and bigger than an upload.
+CUT_SOURCE_MAX_SECONDS = 20 * 60
+CUT_SOURCE_MAX_MB = 200
+
 # Budgets /stats measures against. Apify's free plan: $5 of credit a month, its
 # Instagram actor (data-slayer/instagram-post-details) about $0.0045 a post:
 # $0.002 to start plus $0.0025 per result. Render's free plan: 100 GB out a month.
