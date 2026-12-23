@@ -17,6 +17,7 @@ or in local SQLite files when Turso is not configured.
 | `src/media/` | From a link to a file: `pipeline.py` decides the order of sources |
 | `src/storage/` | Database connection, re-send cache, stats, rate limit |
 | `src/telegram/` | Handlers, delivery, the placeholder reply, admin commands |
+| `watchdog/` | A Cloudflare Worker that restarts the bot on Render. Its own tests: `npm test` |
 | `docs/` | `FEATURES`, `HOSTING`, `COOKIES`. Other working notes are kept offline |
 
 A post is tried anonymously, then through Apify (Instagram), then with cookies. The

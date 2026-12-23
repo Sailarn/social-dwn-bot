@@ -23,3 +23,5 @@ docs/decisions.md
 docs/plans/
 docs/done/
 telegraph-token.txt
+.wrangler/
+node_modules/

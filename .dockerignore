@@ -7,6 +7,7 @@ __pycache__/
 README.md
 tests/
 scripts/
+watchdog/
 plans/
 pyproject.toml
 requirements-dev.txt

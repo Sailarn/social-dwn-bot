@@ -95,6 +95,9 @@ It runs just as well on any small machine with Docker, or with Python 3.11 or ne
 ffmpeg. It takes about 180 MB of memory. Re-encodes run one at a time, and the bot refuses work when the
 machine is low on disk or memory.
 
+A free service can still go down. [watchdog/](watchdog/README.md) is a small Cloudflare
+Worker that notices, restarts it and tells you.
+
 ## Development
 
 ```bash
