@@ -9,7 +9,7 @@ from src.core import retry
 from src.core.config import Config
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
-from src.media import apify, extract, fetch, pipeline
+from src.media import apify, extract, fetch, fxtwitter, pipeline
 
 URL = "https://www.instagram.com/reel/X/"
 THROTTLED = ClipUnavailable("the site is rate-limiting us", "site_throttled")
@@ -122,6 +122,54 @@ def test_spent_credit_alerts_once(monkeypatch, config):
     steps = Steps(monkeypatch, apify_result=apify.CreditsExhausted(first_time=False))
     steps.resolve(config)
     assert steps.alerts == []
+
+
+class TestXRefusesUs:
+    """X answered every request with a 403 on 2026-12-27; FxTwitter had the posts."""
+
+    X_URL = "https://x.com/u/status/1"
+
+    @pytest.fixture
+    def resolve(self, monkeypatch, config):
+        def run(*, anonymous=THROTTLED, mirror=None, url=self.X_URL):
+            self.steps = Steps(monkeypatch, anonymous=anonymous)
+
+            def probe(url, config):
+                self.steps.calls.append("fxtwitter")
+                if isinstance(mirror, Exception):
+                    raise mirror
+                return info(Source.FXTWITTER)
+
+            monkeypatch.setattr(fxtwitter, "probe", probe)
+            return self.steps.resolve(dataclasses.replace(config, download_attempts=3), url)
+        return run
+
+    def test_the_first_refusal_goes_to_fxtwitter(self, resolve):
+        assert resolve().source == Source.FXTWITTER
+        assert self.steps.calls == ["anonymous", "fxtwitter"], "no retries, no cookies"
+        assert self.steps.attempt.trail == ["anonymous", "fxtwitter"]
+
+    def test_x_working_never_asks_it(self, resolve):
+        resolve(anonymous=info(Source.ANONYMOUS))
+        assert self.steps.calls == ["anonymous"]
+
+    def test_a_verdict_from_x_never_asks_it(self, resolve):
+        with pytest.raises(ClipRejected):
+            resolve(anonymous=ClipRejected("that post is gone", "gone"))
+        assert self.steps.calls == ["anonymous"]
+
+    def test_both_failing_says_x_refused(self, resolve):
+        with pytest.raises(ClipUnavailable) as caught:
+            resolve(mirror=ClipUnavailable("fxtwitter is down", "fxtwitter_failed"))
+        assert caught.value.reason == "site_throttled"
+
+    def test_its_verdict_is_shown(self, resolve):
+        with pytest.raises(ClipRejected, match="too long"):
+            resolve(mirror=ClipRejected("clip is too long", "too_long"))
+
+    def test_instagram_never_asks_it(self, resolve):
+        resolve(url=URL)
+        assert "fxtwitter" not in self.steps.calls
 
 
 class TestDownload:

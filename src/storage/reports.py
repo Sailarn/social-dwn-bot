@@ -11,7 +11,7 @@ def _percentile(sorted_values: list[int], fraction: float) -> int:
 
 
 SERVED = ("sent", "cache_hit")
-STEP_ORDER = ("cache", "anonymous", "apify", "cookies")
+STEP_ORDER = ("cache", "anonymous", "fxtwitter", "apify", "cookies")
 
 
 def _step_order(entry: dict) -> int:

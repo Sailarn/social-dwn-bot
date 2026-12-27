@@ -34,10 +34,19 @@ class _YtdlpLog:
 
     _log = logging.getLogger("yt_dlp")
 
+    def __init__(self) -> None:
+        # What it was doing when it failed: its errors do not say which of its
+        # requests the site refused.
+        self.last_step = ""
+
     def debug(self, message: str) -> None:
+        self.last_step = message
         self._log.debug(message)
 
-    info = warning = error = debug
+    def warning(self, message: str) -> None:
+        self._log.debug(message)
+
+    info = error = warning
 
 
 def _base_options(config: Config, with_cookies: bool) -> dict:

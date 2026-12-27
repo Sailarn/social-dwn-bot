@@ -1,10 +1,12 @@
 """The order a post is tried in, and when to move on to the next way.
 
     yt-dlp anonymous  →  Apify (Instagram)  →  yt-dlp with cookies
+                         FxTwitter (X)
 
 Anonymous is free and fast, and on a home connection it is usually enough.
 Apify gets past a datacenter IP that Instagram throttles on sight, without
-spending the cookie account. Cookies come last because every authenticated
+spending the cookie account. FxTwitter is the same for X: a free mirror, asked
+only when X refuses us. Cookies come last because every authenticated
 request spends the account's trust, and some posts need them anyway.
 
 Only the anonymous step is retried. The later steps run once each: retrying
@@ -20,8 +22,8 @@ from pathlib import Path
 from src.core.config import Config
 from src.core.errors import AlbumIncomplete, ClipRejected, ClipUnavailable, MediaError
 from src.core.models import ClipInfo, DownloadedItem, Source
-from src.core.retry import with_retries
-from src.media import apify, extract, fetch
+from src.core.retry import THROTTLED, with_retries
+from src.media import apify, extract, fetch, fxtwitter
 from src.media.cut import Cut, fit, source_config
 from src.media.cut_file import cut_download
 from src.media.links import platform_of
@@ -38,6 +40,10 @@ APIFY_HELPS_WITH = frozenset({"needs_login", "private", "age_restricted",
 
 def _apify_could_help(failure: MediaError, url: str, config: Config) -> bool:
     return apify.applies_to(url, config) and failure.reason in APIFY_HELPS_WITH
+
+
+def _fxtwitter_could_help(failure: MediaError, url: str) -> bool:
+    return failure.reason == THROTTLED and fxtwitter.applies_to(url)
 
 
 def _worth_showing(current: MediaError, candidate: MediaError) -> MediaError:
@@ -86,6 +92,8 @@ class Attempt:
         steps = []
         if _apify_could_help(failure, self.url, self.source_config):
             steps.append(self._apify)
+        if _fxtwitter_could_help(failure, self.url):
+            steps.append(self._fxtwitter)
         if extract.cookies_could_help(failure.reason, self.url, self.source_config):
             steps.append(self._cookies)
 
@@ -154,6 +162,10 @@ class Attempt:
                     "💳 Apify credits are used up for this month. Instagram falls "
                     "back to cookies until the 1st.")
             raise
+
+    async def _fxtwitter(self) -> ClipInfo:
+        self.trail.append(Source.FXTWITTER)
+        return await asyncio.to_thread(fxtwitter.probe, self.url, self.source_config)
 
     async def _cookies(self) -> ClipInfo:
         self.trail.append(Source.COOKIES)

@@ -6,7 +6,7 @@ from conftest import download_error, fake_ydl
 from src.core.errors import ClipRejected, ClipUnavailable
 from src.core.limits import ALBUM_MAX_ITEMS
 from src.core.models import MediaKind
-from src.media import extract, twitter_photos
+from src.media import extract, fxtwitter
 from src.media.ytdlp import ALLOWED_EXTRACTORS
 
 
@@ -117,7 +117,7 @@ class TestXPhotos:
 
     def test_falls_back_to_x_own_endpoint(self, patch_ydl, monkeypatch, config):
         patch_ydl(result={"id": "209", "extractor_key": "twitter", "title": "t"})
-        monkeypatch.setattr(twitter_photos, "photo_urls",
+        monkeypatch.setattr(fxtwitter, "photo_urls",
                             lambda url: ["http://pbs/a.jpg", "http://pbs/b.jpg"])
         info = extract.probe("https://x.com/u/status/209", config)
         assert info.kind is MediaKind.ALBUM
@@ -126,7 +126,7 @@ class TestXPhotos:
 
     def test_still_rejects_when_x_has_nothing_either(self, patch_ydl, monkeypatch, config):
         patch_ydl(result={"id": "209", "extractor_key": "twitter"})
-        monkeypatch.setattr(twitter_photos, "photo_urls", lambda url: [])
+        monkeypatch.setattr(fxtwitter, "photo_urls", lambda url: [])
         with pytest.raises(ClipRejected, match="no video or image"):
             extract.probe("https://x.com/u/status/209", config)
 
@@ -136,7 +136,7 @@ class TestXPhotos:
         unsupported (seen in production). The photo is still there."""
         patch_ydl(error=download_error(
             "ERROR: No suitable extractor found for URL https://buff.ly/xzlwd3A"))
-        monkeypatch.setattr(twitter_photos, "photo_urls", lambda url: ["http://pbs/a.jpg"])
+        monkeypatch.setattr(fxtwitter, "photo_urls", lambda url: ["http://pbs/a.jpg"])
         info = extract.probe("https://x.com/Wario64/status/2110497391279260010", config)
         assert info.kind is MediaKind.PHOTO
         assert info.key == "Twitter:2110497391279260010", "same key yt-dlp would give"
@@ -144,20 +144,20 @@ class TestXPhotos:
     def test_a_link_in_a_tweet_without_photos_is_still_refused(self, patch_ydl,
                                                                monkeypatch, config):
         patch_ydl(error=download_error("ERROR: No suitable extractor found for URL x"))
-        monkeypatch.setattr(twitter_photos, "photo_urls", lambda url: [])
+        monkeypatch.setattr(fxtwitter, "photo_urls", lambda url: [])
         with pytest.raises(ClipRejected, match="can't handle"):
             extract.probe("https://x.com/u/status/209", config)
 
     def test_other_failures_do_not_reach_for_photos(self, patch_ydl, monkeypatch, config):
         patch_ydl(error=download_error("ERROR: The read operation timed out"))
-        monkeypatch.setattr(twitter_photos, "photo_urls",
+        monkeypatch.setattr(fxtwitter, "photo_urls",
                             lambda url: pytest.fail("must not be asked"))
         with pytest.raises(ClipUnavailable):
             extract.probe("https://x.com/u/status/209", config)
 
     def test_the_fallback_is_not_used_for_other_platforms(self, patch_ydl, monkeypatch, config):
         patch_ydl(result={"id": "p", "extractor_key": "Instagram"})
-        monkeypatch.setattr(twitter_photos, "photo_urls",
+        monkeypatch.setattr(fxtwitter, "photo_urls",
                             lambda url: pytest.fail("must not be called for instagram"))
         with pytest.raises(ClipRejected):
             extract.probe("https://instagram.com/p/X/", config)

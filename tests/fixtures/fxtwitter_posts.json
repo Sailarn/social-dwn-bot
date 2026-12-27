@@ -1,0 +1,128 @@
+{
+  "video": {
+    "code": 200,
+    "message": "OK",
+    "tweet": {
+      "id": "1",
+      "text": "Test video post",
+      "media": {
+        "all": [
+          {
+            "type": "video",
+            "duration": 5.6,
+            "width": 1080,
+            "height": 616,
+            "id": "TESTVIDEO0",
+            "url": "https://video.example/1080x616.mp4",
+            "formats": [
+              {
+                "url": "https://video.example/playlist.m3u8",
+                "container": "m3u8"
+              },
+              {
+                "url": "https://video.example/472x270.mp4",
+                "bitrate": 256000,
+                "container": "mp4",
+                "codec": "h264"
+              },
+              {
+                "url": "https://video.example/630x360.mp4",
+                "bitrate": 832000,
+                "container": "mp4",
+                "codec": "h264"
+              },
+              {
+                "url": "https://video.example/1080x616.mp4",
+                "bitrate": 2176000,
+                "container": "mp4",
+                "codec": "h264"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "gif": {
+    "code": 200,
+    "message": "OK",
+    "tweet": {
+      "id": "1",
+      "text": "Test gif post",
+      "media": {
+        "all": [
+          {
+            "type": "gif",
+            "duration": 0,
+            "width": 270,
+            "height": 480,
+            "id": "TESTGIF0",
+            "url": "https://video.example/gif.mp4",
+            "formats": [
+              {
+                "url": "https://video.example/gif.mp4",
+                "bitrate": 0,
+                "container": "mp4",
+                "codec": "h264"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "photos": {
+    "code": 200,
+    "message": "OK",
+    "tweet": {
+      "id": "1",
+      "text": "Test photos post",
+      "media": {
+        "all": [
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1430,
+            "id": "TESTPHOTOS0",
+            "url": "https://pbs.example/0.jpg?name=orig"
+          },
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1464,
+            "id": "TESTPHOTOS1",
+            "url": "https://pbs.example/1.jpg?name=orig"
+          },
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1443,
+            "id": "TESTPHOTOS2",
+            "url": "https://pbs.example/2.jpg?name=orig"
+          },
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1456,
+            "id": "TESTPHOTOS3",
+            "url": "https://pbs.example/3.jpg?name=orig"
+          },
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1442,
+            "id": "TESTPHOTOS4",
+            "url": "https://pbs.example/4.jpg?name=orig"
+          },
+          {
+            "type": "photo",
+            "width": 1242,
+            "height": 1460,
+            "id": "TESTPHOTOS5",
+            "url": "https://pbs.example/5.jpg?name=orig"
+          }
+        ]
+      }
+    }
+  }
+}

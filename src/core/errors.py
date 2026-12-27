@@ -54,6 +54,12 @@ class _ErrorRule:
 # record whether retrying could ever help: a post that needs a login will still
 # need one in four seconds, so retrying it just wastes time.
 ERROR_RULES = (
+    # X answering yt-dlp's first request, the guest token, with a 403 (seen
+    # 2026-12-27, for every post). Only X: elsewhere a 403 is usually an expired
+    # media link, which extracting again renews.
+    _ErrorRule(
+        re.compile(r"\[twitter[^\]]*\].*HTTP Error 403", re.IGNORECASE),
+        "X is refusing us right now, try again later", False, "site_throttled"),
     _ErrorRule(
         re.compile(r"empty media response|login required|requested content is not"
                    r" available|sign in|log in|logged.?in", re.IGNORECASE),
@@ -79,14 +85,14 @@ ERROR_RULES = (
         "the site is not responding properly, try again shortly", False,
         "site_throttled"),
     _ErrorRule(
-        re.compile(r"unavailable|removed|deleted|does not exist|not found|404",
+        re.compile(r"unavailable|removed|deleted|does not exist|not found|\b404\b",
                    re.IGNORECASE),
         "that post is gone or unavailable", True, "gone"),
     _ErrorRule(
         re.compile(r"no suitable extractor|unsupported url", re.IGNORECASE),
         "can't handle that link", True, "unsupported_link"),
     _ErrorRule(
-        re.compile(r"rate.?limit|429|too many requests", re.IGNORECASE),
+        re.compile(r"rate.?limit|\b429\b|too many requests", re.IGNORECASE),
         "the site is rate-limiting us, try again later", False, "site_throttled"),
     _ErrorRule(
         re.compile(r"timed out|timeout|connection|network|resolve|temporar",

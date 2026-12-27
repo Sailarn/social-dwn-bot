@@ -3,6 +3,7 @@
 import pytest
 
 from src.core.errors import ClipRejected, ClipUnavailable, as_user_error
+from src.core.retry import NOT_WORTH_RETRYING
 
 REAL_INSTAGRAM_LOGIN_ERROR = (
     "ERROR: [Instagram] Dy4w5x6EfGh: Instagram sent an empty media response. "
@@ -87,3 +88,26 @@ class TestPlatformThrottling:
         """The new rule must not swallow the 'gone' case."""
         error = as_user_error(Exception("ERROR: Video unavailable. It has been removed"))
         assert error.reason == "gone" and isinstance(error, ClipRejected)
+
+
+X_REFUSAL = ("ERROR: [twitter] 2137135783907647647: Unable to download JSON metadata: "
+             "HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)")
+
+
+def test_x_refusing_us_is_a_throttle():
+    error = as_user_error(Exception(X_REFUSAL))
+    assert error.reason == "site_throttled", "not retried, and another source is tried"
+    assert str(error) == "X is refusing us right now, try again later"
+
+
+def test_a_refused_file_can_still_be_retried():
+    """A signed media link expires; extracting again gets a fresh one."""
+    error = as_user_error(Exception(
+        "ERROR: unable to download video data: HTTP Error 403: Forbidden"))
+    assert error.reason not in NOT_WORTH_RETRYING
+
+
+@pytest.mark.parametrize("post_id", ["2140412345678901234", "2142912345678901234"])
+def test_digits_inside_a_post_id_are_not_a_status_code(post_id):
+    error = as_user_error(Exception(f"ERROR: [twitter] {post_id}: something else"))
+    assert error.reason == "unclassified"

@@ -8,7 +8,7 @@ from src.core.config import Config
 from src.core.errors import ClipRejected, as_user_error
 from src.core.limits import ALBUM_MAX_ITEMS
 from src.core.models import ClipInfo, MediaItem, MediaKind, Source
-from src.media import twitter_photos
+from src.media import fxtwitter
 from src.media.links import as_clock, platform_of
 from src.media.ytdlp import media_options
 
@@ -73,9 +73,9 @@ def _items_from(entries: list[dict], config: Config) -> tuple[list[MediaItem], l
 
 
 def _x_photo_items(url: str) -> list[MediaItem]:
-    """yt-dlp exposes no media for an X photo post; X's own endpoint does."""
+    """yt-dlp exposes no media for an X photo post; the mirror does."""
     return [MediaItem(kind=MediaKind.PHOTO, image_url=image_url)
-            for image_url in twitter_photos.photo_urls(url)]
+            for image_url in fxtwitter.photo_urls(url)]
 
 
 def _x_photos_instead(url: str, failure: Exception) -> ClipInfo | None:
@@ -90,7 +90,7 @@ def _x_photos_instead(url: str, failure: Exception) -> ClipInfo | None:
     log.info("x post %s: no video, sending its %d photo(s)", url, len(items))
     return ClipInfo(
         # The key yt-dlp would have given it, so either path shares the cache.
-        key=f"Twitter:{twitter_photos.tweet_id_from(url)}",
+        key=f"Twitter:{fxtwitter.tweet_id_from(url)}",
         title="post",
         items=tuple(items[:ALBUM_MAX_ITEMS]),
     )
@@ -113,12 +113,13 @@ def probe(url: str, config: Config, *, with_cookies: bool = False) -> ClipInfo:
     One attempt in one mode; which modes are tried, and in what order, is the
     pipeline's business.
     """
+    options = media_options(config, with_cookies=with_cookies)
     try:
-        with yt_dlp.YoutubeDL(media_options(config, with_cookies=with_cookies)) as ydl:
+        with yt_dlp.YoutubeDL(options) as ydl:
             raw = ydl.extract_info(url, download=False)
     except yt_dlp.utils.DownloadError as error:
-        log.warning("yt-dlp probe failed for %s: %s", url,
-                    str(error).replace("\n", " ")[:300])
+        log.warning("yt-dlp probe failed for %s after %r: %s", url,
+                    options["logger"].last_step, str(error).replace("\n", " ")[:300])
         failure = as_user_error(error)
         photos = _x_photos_instead(url, failure)
         if photos is None:

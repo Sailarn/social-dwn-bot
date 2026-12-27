@@ -21,6 +21,16 @@ def test_a_failed_extraction_prints_nothing(capsys):
     assert captured.out == ""
 
 
+def test_the_step_that_failed_is_known():
+    """ "HTTP Error 403" alone does not say which request was refused."""
+    options = media_options(Config(bot_token="x"))
+    with yt_dlp.YoutubeDL(options) as ydl:
+        ydl.to_screen("[twitter] 1: Downloading guest token")
+        ydl.report_warning("something minor")
+        ydl.trouble("ERROR: refused", is_error=False)
+    assert options["logger"].last_step == "[twitter] 1: Downloading guest token"
+
+
 def test_shutdown_cancels_leftover_tasks():
     loop = asyncio.new_event_loop()
     try:

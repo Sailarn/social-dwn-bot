@@ -1,8 +1,8 @@
 """Refusing to fetch a URL that points back inside the network.
 
 The extractor allowlist constrains what *yt-dlp* will fetch, but image URLs are
-fetched directly by us, and they arrive from a platform's JSON — or, for X
-photos, from a third-party mirror. A compromised or hostile source could hand us
+fetched directly by us, and they arrive from a platform's JSON — or, for X,
+from a third-party mirror. A compromised or hostile source could hand us
 `http://192.168.1.1/` and we would dutifully request it from inside the home
 network.
 

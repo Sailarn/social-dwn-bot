@@ -104,6 +104,12 @@ What each setting in the blueprint is for:
   VP9 stream, which phones show as a frozen frame and which took minutes of
   conversion on 0.1 CPU. `SKIP_ANONYMOUS_PLATFORMS=instagram` skips the
   anonymous attempt that always fails there.
+- **X.** X can refuse yt-dlp's very first request with a 403, whatever the post
+  (seen in December 2026, on Render and on a home connection). The bot then reads the
+  post through FxTwitter (`api.fxtwitter.com`), a free third-party mirror that needs
+  no account, and downloads the files from X's own CDN. FxTwitter sees the post's id
+  and the server's address, nothing about who asked. Photo posts always use it: yt-dlp
+  does not expose them. A `t.co` link has no such backup, as it does not name its post.
 - **Sending by URL.** Apify's Instagram CDN links are handed to Telegram to fetch
   itself when they are progressive H.264 (read from the link's encoding tag) and
   a HEAD request shows `video/mp4` up to 20 MB or `image/jpeg` up to 5 MB —

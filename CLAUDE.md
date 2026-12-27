@@ -20,7 +20,8 @@ or in local SQLite files when Turso is not configured.
 | `watchdog/` | A Cloudflare Worker that restarts the bot on Render. Its own tests: `npm test` |
 | `docs/` | `FEATURES`, `HOSTING`, `COOKIES`. Other working notes are kept offline |
 
-A post is tried anonymously, then through Apify (Instagram), then with cookies. The
+A post is tried anonymously, then through Apify (Instagram) or FxTwitter (X), then with
+cookies. The
 docstring of `src/media/pipeline.py` says why in that order.
 
 ## Commands

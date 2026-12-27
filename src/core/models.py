@@ -10,6 +10,7 @@ class Source:
 
     CACHE = "cache"
     ANONYMOUS = "anonymous"
+    FXTWITTER = "fxtwitter"
     APIFY = "apify"
     COOKIES = "cookies"
 
