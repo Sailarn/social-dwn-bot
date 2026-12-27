@@ -15,7 +15,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import InputMediaPhoto, InputMediaVideo, Message
 
 from src.storage.pending import PendingReplies
@@ -29,6 +29,11 @@ RESTARTED_TEXT = "⚠️ the bot restarted before this was done, send the link a
 # What Telegram says when the placeholder is no longer there to edit: someone
 # deleted it, or it is somehow not ours to change.
 _GONE_MARKERS = ("message to edit not found", "message can't be edited")
+
+# What it says when an edit we had no answer to was made after all: the same edit
+# again changes nothing, and a message that became media has no text to edit.
+_ALREADY_ANSWERED_MARKERS = ("message is not modified",
+                             "there is no text in the message to edit")
 
 
 def waiting_text(ahead: int | None) -> str:
@@ -98,14 +103,28 @@ class Reply:
         if self._placeholder is None:
             return None
         try:
-            edited = await edit(self._placeholder)
+            edited = await self._edit(edit)
         except TelegramBadRequest as error:
-            if not any(marker in error.message.lower() for marker in _GONE_MARKERS):
+            refusal = error.message.lower()
+            if any(marker in refusal for marker in _ALREADY_ANSWERED_MARKERS):
+                log.info("the placeholder was already answered (%s)", error.message)
+                edited = self._placeholder
+            elif any(marker in refusal for marker in _GONE_MARKERS):
+                log.info("placeholder is gone (%s); replying afresh", error.message)
+                edited = None
+            else:
                 raise
-            log.info("placeholder is gone (%s); replying afresh", error.message)
-            edited = None
         await self._forget()
         return edited
+
+    async def _edit(self, edit: Callable[[Message], Awaitable]):
+        """Repeated once if Telegram does not answer: the same edit twice leaves one
+        message. A fresh reply has no such second try, as it could arrive twice."""
+        try:
+            return await edit(self._placeholder)
+        except TelegramNetworkError as error:
+            log.warning("no answer to an edit (%s); repeating it", error.message)
+            return await edit(self._placeholder)
 
     async def _forget(self) -> None:
         placeholder, self._placeholder = self._placeholder, None

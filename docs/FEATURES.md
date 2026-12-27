@@ -46,6 +46,9 @@ untested and may not work at all.
 - **A post that only partly downloads** is sent anyway, once a retry and the other
   sources have failed to get all of it. The caption says so: "sent 2 of 3, the rest
   failed to download".
+- **A slow Telegram** gets 3 minutes to accept a video or photo, and one more try when
+  that cannot post it twice. If it still does not answer, the reply says that the post
+  may yet appear.
 - **A restart does not leave "loading…" forever.** A link dropped by a restart
   has its placeholder changed to ask for the link again.
 - **Nothing is stored.** The file is deleted as soon as Telegram has it.

@@ -8,7 +8,7 @@ import traceback
 from pathlib import Path
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import Message
 
 from src.core.config import Config
@@ -27,6 +27,9 @@ from src.telegram.sent_video import cut_from_sent
 from src.telegram.services import Services
 
 log = logging.getLogger(__name__)
+
+UNANSWERED_TEXT = ("⚠️ Telegram is slow right now, the post may still appear. "
+                   "If it does not, send the link again")
 
 async def deliver_clip(
     message: Message,
@@ -66,11 +69,14 @@ async def deliver_clip(
         await reply.text(f"⚠️ {error}")
     except Exception as error:
         # Last resort: one bad post must not kill polling.
-        event.outcome, event.reason = "error", "unhandled"
+        unanswered = isinstance(error, TelegramNetworkError)
+        event.outcome = "error"
+        event.reason = "telegram_unanswered" if unanswered else "unhandled"
         log.exception("unexpected failure on %s", url)
         await error_register.register(services, error, platform=event.platform,
                                       url=url, detail=traceback.format_exc())
-        await reply.text("⚠️ something went wrong, try again")
+        await reply.text(UNANSWERED_TEXT if unanswered
+                         else "⚠️ something went wrong, try again")
     finally:
         # Not closing the reply here: a shutdown cancels this mid-way, and the
         # placeholder it leaves is how the next start knows to say so.

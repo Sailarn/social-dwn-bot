@@ -5,6 +5,9 @@ TELEGRAM_UPLOAD_LIMIT_MB = 50
 PHOTO_UPLOAD_LIMIT_BYTES = 10 * 1024 * 1024  # sendPhoto is stricter than sendVideo
 ALBUM_MAX_ITEMS = 10  # media group ceiling
 
+# How long Telegram may take to accept media: our upload, or its own fetch of a URL.
+MEDIA_SEND_TIMEOUT_SECONDS = 180
+
 # A carousel of videos could otherwise cost hundreds of megabytes of a home
 # connection for one message. Items are added in order until this is reached.
 ALBUM_TOTAL_BYTES = 50 * 1024 * 1024

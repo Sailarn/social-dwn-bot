@@ -9,6 +9,8 @@ import dataclasses
 import time
 
 import pytest
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import SendMediaGroup
 from fakes import FakeBot, FakeMessage, album_info, make_download, make_probe, make_services
 
 from src.core.config import Config
@@ -144,6 +146,20 @@ class TestFailures:
         assert "secret internal detail" not in message.replies[0]
         row = rig.events_recorded()[0]
         assert (row["outcome"], row["reason"]) == ("error", "unhandled")
+        assert len(Reports(rig.events).recent_errors()) == 1
+
+    def test_a_silent_telegram_is_not_reported_as_a_failed_post(self, rig, monkeypatch):
+        """The post may still arrive, so the reply must not say that it will not."""
+        async def unanswered(self, media, **kwargs):
+            raise TelegramNetworkError(method=SendMediaGroup(chat_id=1, media=[]),
+                                       message="Request timeout error")
+
+        monkeypatch.setattr(FakeMessage, "reply_media_group", unanswered)
+        rig.stub(info=album_info(photos=3))
+        message = run(rig.deliver())
+        assert message.replies == [delivery.UNANSWERED_TEXT]
+        row = rig.events_recorded()[0]
+        assert (row["outcome"], row["reason"]) == ("error", "telegram_unanswered")
         assert len(Reports(rig.events).recent_errors()) == 1
 
     def test_a_throttling_platform_is_put_in_cooldown(self, rig):

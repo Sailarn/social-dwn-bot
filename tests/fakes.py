@@ -33,6 +33,7 @@ class FakeTextReply:
     """A text message the bot sent, which it may later edit or delete."""
 
     _ids = itertools.count(1)
+    video = photo = None
 
     def __init__(self, parent: "FakeMessage", text: str):
         self.parent = parent

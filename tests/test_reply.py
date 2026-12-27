@@ -3,7 +3,7 @@
 import asyncio
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import EditMessageMedia
 from aiogram.types import InputMediaPhoto
 from fakes import FakeMessage, FakeTextReply
@@ -21,6 +21,11 @@ def run(coro):
 def bad_request(text: str) -> TelegramBadRequest:
     return TelegramBadRequest(method=EditMessageMedia(media=InputMediaPhoto(media="x")),
                               message=text)
+
+
+def no_answer() -> TelegramNetworkError:
+    return TelegramNetworkError(method=EditMessageMedia(media=InputMediaPhoto(media="x")),
+                                message="Request timeout error")
 
 
 @pytest.fixture
@@ -151,6 +156,75 @@ class TestEditFailures:
             run(answer.video("https://cdn/x.mp4"))
         assert message.videos == []
         assert len(pending.take_all()) == 1
+
+
+class TestSlowTelegram:
+    """No answer in time does not mean the edit was not made."""
+
+    def held(self, pending, *outcomes):
+        """Each edit takes the next outcome: an error to raise, or None to work."""
+        remaining = list(outcomes)
+
+        class Slow(FakeTextReply):
+            async def edit_media(self, media, **kwargs):
+                if error := remaining.pop(0):
+                    raise error
+                return await super().edit_media(media, **kwargs)
+
+            async def edit_text(self, text, **kwargs):
+                if error := remaining.pop(0):
+                    raise error
+                return await super().edit_text(text, **kwargs)
+
+        class Message(FakeMessage):
+            async def reply(self, text, **kwargs):
+                placeholder = Slow(self, text)
+                self.texts.append(placeholder)
+                return placeholder
+
+        message = Message()
+        answer = Reply(message, pending)
+        run(answer.hold("⏳ loading…"))
+        return message, answer
+
+    def test_the_edit_is_repeated_once(self, pending):
+        message, answer = self.held(pending, no_answer(), None)
+        run(answer.video("v"))
+        assert message.videos == ["v"] and message.replies == []
+        assert pending.take_all() == []
+
+    def test_a_first_edit_that_was_made_after_all_is_not_sent_again(self, pending):
+        message, answer = self.held(
+            pending, no_answer(), bad_request("Bad Request: message is not modified"))
+        run(answer.video("v"))
+        assert message.videos == [], "no second copy as a fresh reply"
+        assert pending.take_all() == []
+
+    def test_two_silences_are_raised(self, pending):
+        message, answer = self.held(pending, no_answer(), no_answer())
+        with pytest.raises(TelegramNetworkError):
+            run(answer.video("v"))
+        assert message.videos == []
+
+    def test_an_error_does_not_follow_media_that_arrived(self, pending):
+        message, answer = self.held(
+            pending, bad_request("Bad Request: there is no text in the message to edit"))
+        run(answer.text("⚠️ nope"))
+        assert len(message.texts) == 1, "no error posted beside the video"
+        assert pending.take_all() == []
+
+    def test_a_fresh_reply_is_never_repeated(self, pending):
+        """It may have arrived: a second one would be a duplicate."""
+        calls = []
+
+        class Message(FakeMessage):
+            async def reply_media_group(self, media, **kwargs):
+                calls.append(media)
+                raise no_answer()
+
+        with pytest.raises(TelegramNetworkError):
+            run(Reply(Message(), pending).album(["a", "b"]))
+        assert len(calls) == 1
 
 
 class TestClosing:

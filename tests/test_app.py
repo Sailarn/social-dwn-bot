@@ -64,7 +64,7 @@ def rig(tmp_path, monkeypatch, unused_port):
 
             self.dispatcher = FakeDispatcher(poll)
             monkeypatch.setattr(app, "load_config", lambda: self.config)
-            monkeypatch.setattr(app, "Bot", lambda token: self.bot)
+            monkeypatch.setattr(app, "Bot", lambda token, session: self.bot)
             monkeypatch.setattr(app, "open_storage", opened)
             monkeypatch.setattr(app, "_build_dispatcher", lambda: self.dispatcher)
             return asyncio.run(app.main())

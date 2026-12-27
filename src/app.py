@@ -23,6 +23,7 @@ from src.telegram import admin, failures, handlers, reply
 from src.telegram.notify import Notifier
 from src.telegram.polling_watch import PollingWatch
 from src.telegram.services import Services
+from src.telegram.session import PatientSession
 
 log = logging.getLogger("socialdl")
 
@@ -115,7 +116,7 @@ async def main() -> None:
     async with contextlib.AsyncExitStack() as cleanup:
         storage = open_storage(config)
         cleanup.callback(storage.close)
-        bot = Bot(config.bot_token)
+        bot = Bot(config.bot_token, session=PatientSession())
         cleanup.push_async_callback(bot.session.close)
         services = _build_services(config, bot, storage)
         watch = PollingWatch()
